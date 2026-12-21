@@ -1,0 +1,383 @@
+---
+title: "02_integration.qmd"
+author: "Nick Leigh"
+format: html
+editor: visual
+---
+
+Integrate and analyze the datasets in whole. This ends in Figure 1A and B
+
+```{r}
+set.seed(1234)
+
+library(Seurat)
+library(SeuratWrappers)
+library(ggplot2)
+library(tidyverse)
+library(CyteTypeR)
+library(scCustomize)
+
+#load in data
+set.seed(1234)
+
+#| echo: false
+
+batch1 <- readRDS("results/batch1.rds")
+batch2 <- readRDS("results/batch2.rds")
+batch3 <- readRDS("results/batch3.rds")
+```
+
+```{r}
+#merge all
+#first add batch info
+batch1$batch <- 'batch1'
+batch2$batch <- 'batch2'
+batch3$batch <- 'batch3'
+merged <- merge(
+  x = batch1,
+  y = list(batch2, batch3))
+
+
+#clean up and add sample IDs
+merged$sample_id <- ''
+merged$sample_id[grep("sum.23dpa4", merged$orig.ident)] <- "medium_bud_1"
+merged$sample_id[grep("sum.23dpa5", merged$orig.ident)] <- "medium_bud_2"
+merged$sample_id[grep("sum.S1", merged$orig.ident)] <- "medium_bud_3"
+merged$sample_id[grep("sum.S2", merged$orig.ident)] <- "medium_bud_4"
+merged$sample_id[grep("sum.S4", merged$orig.ident)] <- "medium_bud_5"
+merged$sample_id[grep("sum.23dpa6", merged$orig.ident)] <- "medium_bud_6"
+merged$sample_id[grep("sum.S3", merged$orig.ident)] <- "early_bud_1"
+merged$sample_id[grep("sum.S5", merged$orig.ident)] <- "early_bud_2"
+merged$sample_id[grep("sum.3dpa1", merged$orig.ident)] <- "wound_healing_1"
+merged$sample_id[grep("sum.3dpa2", merged$orig.ident)] <- "wound_healing_2"
+merged$sample_id[grep("sum.3dpa3", merged$orig.ident)] <- "wound_healing_3"
+merged$sample_id[grep("sum.Contra1", merged$orig.ident)] <- "non-regenerating_1"
+merged$sample_id[grep("sum.Contra2", merged$orig.ident)] <- "non-regenerating_2"
+merged$sample_id[grep("sum.Contra3", merged$orig.ident)] <- "non-regenerating_3"
+merged$sample_id[grep("sum.Intact1", merged$orig.ident)] <- "non-regenerating_4"
+merged$sample_id[grep("sum.Intact2", merged$orig.ident)] <- "non-regenerating_5"
+```
+
+```{r}
+set.seed(1234)
+merged <- JoinLayers(merged)
+merged[["RNA"]] <- split(merged[["RNA"]], f = merged$batch)
+merged
+merged <- NormalizeData(merged)
+merged <- FindVariableFeatures(merged)
+merged <- ScaleData(merged)
+merged <- RunPCA(merged)
+ElbowPlot(merged, ndims = 50)
+
+
+
+merged <- FindNeighbors(merged, dims = 1:20, reduction = "pca")
+merged <- FindClusters(merged, resolution = 1.5, cluster.name = "unintegrated_clusters")
+merged <- RunUMAP(merged, dims = 1:20, reduction = "pca", reduction.name = "umap.unintegrated_res1.5_20dims")
+
+# visualize by batch and cell type annotation
+DimPlot(merged, reduction = "umap.unintegrated_res1.5_20dims", group.by = c("sample_id", "unintegrated_clusters", 'batch')) & NoLegend()
+
+#inspect if batch correction is necessary, some admixing between batches but definitely needs correction
+DimPlot(merged, reduction = "umap.unintegrated_res1.5_20dims", group.by = c('batch'), split.by = "batch")
+```
+
+```{r}
+#integration, tried various and CCA looked to be collapsing immune cells well
+
+#takes a long time, save after and reload obj going forward
+set.seed(1234)
+merged <- IntegrateLayers(
+  object = merged, method = CCAIntegration,
+  orig.reduction = "pca", new.reduction = "integrated.cca",
+  verbose = FALSE
+)
+
+#optional save step
+saveRDS(merged,'results/merged.CCA.integrated.rds')
+#merged <- readRDS('results/merged.CCA.integrated.rds')
+
+merged <- FindNeighbors(merged, reduction = "integrated.cca", dims = 1:12)
+merged <- FindClusters(merged, resolution = 0.8, cluster.name = "cca_clusters")
+merged <- RunUMAP(merged, reduction = "integrated.cca", dims = 1:12, reduction.name = "umap.cca")
+
+#assess integration
+DimPlot(
+  merged,
+  reduction = "umap.cca",
+  group.by = c("batch"), split.by = "batch",
+  combine = FALSE, label.size = 2
+)
+
+#now refine clustering, this was done iteratively and these parameters were chosen
+merged <- FindNeighbors(merged, dims = 1:12, k.param = 60, prune.SNN = 1 / 15, reduction =  "integrated.cca")
+merged <- FindClusters(merged, graph.name = "RNA_snn", resolution = 0.5, algorithm = 1)
+DimPlot(merged, reduction = "umap.cca", group.by = "RNA_snn_res.0.5", label=T) + ggtitle("louvain_0.5")
+
+```
+
+```{r}
+#now identify immune cell types
+merged <- JoinLayers(merged)
+all.markers <- FindAllMarkers(merged, only.pos = TRUE)
+all.markers %>%
+  group_by(cluster) %>%
+  dplyr::filter(avg_log2FC > 1)
+
+#good to also have the LOC genes annotated to help with understanding cluster identity
+gff_data <- read_tsv("GCF_040938575.1_UKY_AmexF1_1_genomic.gff", comment = "#", col_names = FALSE)
+
+# Filter for rows where column 3 is 'gene'
+gene_rows <- gff_data %>% filter(X3 == "gene")
+
+# Extract gene ID and description from column 9
+gene_info <- gene_rows %>%
+  mutate(
+    gene_id = str_extract(X9, "gene=[^;]+"),
+    gene_id = str_replace(gene_id, "gene=", ""),
+    gene_annotation = str_extract(X9, "description=[^;]+"),
+    gene_annotation = str_replace(gene_annotation, "description=", "")
+  ) %>%
+  dplyr::select(gene_id, gene_annotation)
+
+
+# Join the annotation data to the original dataframe
+annotated.markers <- all.markers %>%
+  left_join(gene_info, by = c("gene" = "gene_id"))
+```
+
+This is commented as it will require internet access and each time it provides slightly different cell annotation nomenclature. We provide the output, but for this run we are mainly just looking for broad cluster labels into immune versus non immune an did not adjust labels or further inspect these putative annotations. For the immune-specific analysis we did extensive manual curation (see 03_immune_analysis... notebook for more info)
+
+```{r}
+#automated labeling of cell types using CyteTypeR
+#prepped_data <- PrepareCyteTypeR(merged,
+#                                 annotated.markers,
+#                                 n_top_genes = 50,
+#                                 group_key = 'seurat_clusters',
+#                                 aggregate_metadata = TRUE,
+#                                 coordinates_key = "umap.cca")
+#
+#metadata <- list(
+#  title = 'scRNA-seq analysis of axolotl limb regeneration, all primary cells',
+#  run_label = 'granular_annotation_all_cells',
+#  experiment_name = 'inDrops_axo',
+#  "DOI" = "https://doi.org/10.1038/s41467-018-07604-0",
+#  "GEO_Accession" = " GSE121737")
+#
+#results_CyteTypeR <- suppressMessages(
+#  suppressWarnings(
+#    invisible(
+#      capture.output(
+#        CyteTypeR(
+#          obj = merged,
+#          prepped_data = prepped_data,
+#          study_context = "immune and non immune cells from a time course of axolotl limb #regeneration, metadata contains time points to help with annotation",
+#          metadata = metadata
+#        )
+#      )
+#    )
+#  )
+#)
+
+```
+
+```{r}
+
+cytetype_annotations <- read.csv(
+  "results/cytetype_annotations_24412c7e-7bbb-4ad5-bce9-d2182367a4d0.csv",
+  stringsAsFactors = FALSE
+)
+
+
+cytetype_annotations <- cytetype_annotations %>%
+  mutate(
+    cluster_id = str_trim(author_label),
+    annotated_celltype = str_trim(cell_type)
+  )
+
+
+annotation_map <- cytetype_annotations$cell_type
+names(annotation_map) <- cytetype_annotations$author_label
+
+RenameIdents(merged, annotation_map) -> merged
+
+#now  color based on broad classsifications
+clusters_broad <- Idents(merged)
+
+# Define mapping of cluster names to classifications
+classification_map <- list(
+  # Immune
+  "Myeloid phagocyte" = "immune",
+  "Macrophage" = "immune",
+  "B cell" = "immune",
+  "Cytotoxic alpha-beta T lymphocyte" = "immune",
+  "Neutrophil" = "immune",
+
+  # Erythroid
+  "Erythroid lineage cell" = "erythroid",
+  "Megakaryocyte-erythroid progenitor" = "erythroid",
+
+  # Mesenchymal
+  "Skeletal progenitor cell" = "mesenchymal",
+  "Myogenic progenitor cell" = "mesenchymal",
+  "Connective tissue fibroblast" = "mesenchymal",
+  "Neural crest-derived schwann cell precursor" = "mesenchymal",
+  "Skeletal myocyte" = "mesenchymal",
+
+  # Epithelial
+  "Keratinocyte" = "epithelial",
+  "Urothelial-like epithelial cell" = "epithelial",
+  "Basal keratinocyte" = "epithelial",
+  "Secretory trafficking cell" = "epithelial",
+
+  # Endothelial
+  "Endothelial cell with scavenging and hemostatic phenotype" = "endothelial",
+
+  # Other
+  "Calcium-handling parvalbumin-expressing cell" = "other"
+)
+
+Idents(merged) -> merged$cytetype_annotation
+
+merged <- RenameIdents(merged, classification_map)
+
+```
+
+```{r}
+DimPlot_scCustom(
+  merged,
+  reduction = "umap.cca",
+  label = FALSE,
+  pt.size = 0.5,
+  colors_use = c(
+    "#0072B2",  # Blue
+    "#E69F00",  # Orange
+    "#009E73",  # Teal green
+    "#CC79A7",  # Purple-pink
+    "#D55E00",  # Vermilion
+    "#56B4E9"   # Sky blue
+  )
+) + NoAxes() -> overview
+
+overview
+```
+
+```{r}
+ggsave(
+  filename = file.path("Figures", "Figure1B.pdf"),
+  plot = overview,
+  width = 7,
+  height = 6,
+  units = "in",
+  limitsize = FALSE
+) 
+```
+
+```{r}
+#####----------% immune at each time point-----------#########
+
+#add time point info
+merged$group <- NA
+merged$group[grepl("Contra|Intact", merged$orig.ident)] <- "limb"
+merged$group[grepl("sum.3dpa1|sum.3dpa2|sum.3dpa3", merged$orig.ident)] <- "dpa3"
+merged$group[grepl("sum.S3|sum.S5", merged$orig.ident)] <- "dpa14"
+merged$group[grepl("sum.23dpa4|sum.23dpa5|sum.23dpa6|sum.S1|sum.S2|sum.S4", merged$orig.ident)] <- "dpa23"
+
+Idents(merged) -> merged$classification
+
+md <- merged@meta.data %>%
+  tibble::rownames_to_column("cell") %>%
+  as_tibble()
+
+time_col <- "group"
+rep_col  <- "sample_id"
+
+annot_col <- "classification" 
+
+
+
+#classification stores immune vs non-immune
+md <- md %>%
+  mutate(is_immune = .data[[annot_col]] == "immune")
+
+# Counts per replicate + time
+rep_counts <- md %>%
+  group_by(.data[[time_col]], .data[[rep_col]]) %>%
+  summarise(
+    immune_n = sum(is_immune, na.rm = TRUE),
+    total_n  = n(),
+    .groups = "drop"
+  ) %>%
+  mutate(pct_immune = 100 * immune_n / total_n)
+
+rep_counts %>%
+  arrange(.data[[time_col]], .data[[rep_col]]) %>%
+  print(n = 50)
+
+
+# Summary per timepoint (mean, SD, CI)
+sumdf <- rep_counts %>%
+  group_by(.data[[time_col]]) %>%
+  summarise(
+    mean_pct = mean(pct_immune),
+    sd       = sd(pct_immune),
+    n        = n(),
+    se       = sd / sqrt(n),
+    ci_low   = mean_pct - 1.96 * se,
+    ci_high  = mean_pct + 1.96 * se,
+    .groups  = "drop"
+  )
+
+#make sure the plot will be in the correct order
+md[[time_col]] <- factor(
+  md[[time_col]],
+  levels = c("limb", "dpa3", "dpa14", "dpa23")
+)
+
+rep_counts[[time_col]] <- factor(
+  rep_counts[[time_col]],
+  levels = c("limb", "dpa3", "dpa14", "dpa23")
+)
+
+sumdf[[time_col]] <- factor(
+  sumdf[[time_col]],
+  levels = c("limb", "dpa3", "dpa14", "dpa23")
+)
+```
+
+```{r}
+#Figure 1B
+
+set.seed(34)
+ggplot() +
+  geom_point(data = rep_counts,
+             aes(x = .data[[time_col]], y = pct_immune, color = '#F08030'),
+             position = position_jitter(width = 0.18, height = 0), alpha = 0.7, size = 4, show.legend = FALSE) +
+  geom_point(data = sumdf, aes(x = .data[[time_col]], y = mean_pct), size = 3) +
+  geom_errorbar(data = sumdf, aes(x = .data[[time_col]], ymin = ci_low, ymax = ci_high), width = 0.12) +
+  scale_y_continuous(name = "% immune cells", limits = c(0, 100)) +
+  scale_x_discrete(labels = c("limb" = "Limb", "dpa3" = "Wound\nHealing", "dpa14" = "Early\nBud", "dpa23" = "Medium\nBud")) +
+  xlab("Regeneration stage") +
+  theme_classic(base_size = 12) +
+  theme(
+    axis.text.y  = element_text(size = 14),   # y tick labels
+    axis.title.y = element_text(size = 16)    # y axis title
+  ) -> percent_immune
+percent_immune
+
+```
+
+```{r}
+ggsave(
+  filename = file.path("Figures", "Figure1C.pdf"),
+  plot = percent_immune,
+  width = 3.5,
+  height = 6,
+  units = "in",
+  limitsize = FALSE
+)
+```
+
+```{r}
+saveRDS(merged, 'results/merged_post_annotation.rds')
+```

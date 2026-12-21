@@ -1,0 +1,23 @@
+#there is a reported error in Cellbender that we also encountered. Information can be found here: https://github.com/broadinstitute/CellBender/issues/323 and a fix is described. As such we modified the estimation.py script as per this fix to run Cellbender succesfully. 
+
+apptainer exec --cleanenv \
+  --env PYTHONNOUSERSITE=1 \
+  cellbender.sif \
+  cat /usr/local/lib/python3.12/site-packages/cellbender/remove_background/estimation.py \
+  > estimation_fixed.py
+
+python3 - <<'PY'
+from pathlib import Path
+
+p = Path("estimation_fixed.py")
+s = p.read_text()
+
+old = "return sp.coo_matrix((coo.data[logic], (coo.row[logic], coo.col[logic])))"
+new = "return sp.coo_matrix((coo.data[logic], (coo.row[logic], coo.col[logic])), shape=coo.shape)"
+
+if s.count(old) != 1:
+    raise SystemExit("ERROR: Expected line not found exactly once")
+
+p.write_text(s.replace(old, new, 1))
+print("Patch applied successfully")
+PY

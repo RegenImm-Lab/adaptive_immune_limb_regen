@@ -1,0 +1,74 @@
+---
+title: "spinal_cord_scoring"
+format: html
+editor: visual
+---
+
+## spinal cord scoring
+
+load dataset
+
+```{r}
+setwd("~/Desktop/Data/2026/Rag1/")
+spinalcord <- read.csv("data/Spinal_cord_scoring_0-3_scale.csv") %>%
+  mutate(Group=factor(Group, levels = c("WT", "HET", "KO"))) %>%
+  mutate(Group = recode(Group,
+                        "WT" = "Rag1 +/+",
+                        "HET" = "Rag1 +/-",
+                        "KO" = "Rag1 -/-"))
+
+spinalcord$Group <- factor(spinalcord$Group,
+                           levels = c("Rag1 +/+", "Rag1 +/-", "Rag1 -/-"))
+```
+
+plot individual animals
+
+```{r}
+library(dplyr)
+library(ggplot2)
+
+spinalcord <- tidyr::drop_na(spinalcord)
+
+my_colors <- c(
+  "Rag1 +/+" = "goldenrod3",
+  "Rag1 +/-" = "gray50",
+  "Rag1 -/-" = "steelblue3"
+)
+
+# Calculate group averages
+score_avg <- spinalcord %>%
+  group_by(Group, Timepoint) %>%
+  summarise(avg_score = mean(Score, na.rm = TRUE),
+            .groups = "drop")
+
+# Plot
+ggplot() +
+  geom_line(data = spinalcord,
+            aes(x = Timepoint, y = Score,
+                group = interaction(Group, Animal), color = Group),
+            alpha = 0.2, linewidth = 0.7) +
+  geom_line(data = score_avg,
+            aes(x = Timepoint, y = avg_score,
+                group = Group, color = Group),
+            alpha = 1, linewidth = 1.5) +
+  geom_point(data = score_avg,
+             aes(x = Timepoint, y = avg_score, color = Group),
+             size = 2) +
+  scale_color_manual(values = my_colors) +
+  facet_wrap(~Group) +
+  labs(x = "Weeks post injury",
+       y = "Locomotor score") +
+  theme_classic() -> p1
+p1
+```
+
+```{r}
+ggsave(
+  filename = file.path("Figures", "locomotor_scores.pdf"),
+  plot = p1,
+  width = 12,
+  height = 4,
+  units = "in",
+  limitsize = FALSE
+) 
+```

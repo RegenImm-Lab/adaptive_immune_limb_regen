@@ -1,0 +1,568 @@
+---
+title: "20261111_Li_et_al_3h_NCBI"
+author: "Nick Leigh"
+format: html
+editor: visual
+---
+
+## 
+
+```{r}
+library(tidyverse)
+library(ggplot2)
+library(tidyr)
+library(Seurat)
+library(dplyr)
+library(patchwork)
+library(readr)
+library(CyteTypeR)
+library(scCustomize)
+
+#| echo: false
+sessionInfo()
+```
+
+```{r}
+#| label: setup
+#| include: false
+
+knitr::opts_knit$set(
+  root.dir = "/Users/ndleigh/Desktop/Data/2026/Rag1"
+)
+```
+
+```{r}
+cell_bender_mat <- Read_CellBender_h5_Mat(file_name = "data/Li_et_al/3hpa/cellbender_out.h5")
+dim(cell_bender_mat)
+```
+
+Read in souporcell cluster calls and then use those to subset the cell_bender_mat
+
+```{r}
+Soup_res <- read_tsv('data/Li_et_al/3hpa/clusters.tsv')
+Soup_res %>% dplyr::select(Barcode = barcode, soup_status = status, soup_assign = assignment) -> Soup_res
+head(Soup_res)
+```
+
+```{r}
+#barcodes to keep 
+keep <- intersect(colnames(cell_bender_mat), Soup_res$Barcode)
+
+#subset
+cell_bender_mat_subset <- cell_bender_mat[, keep, drop = FALSE]
+dim(cell_bender_mat_subset)
+```
+
+```{r}
+Soup_meta <- as.data.frame(Soup_res)
+rownames(Soup_meta) <- Soup_meta$Barcode
+Soup_meta$Barcode <- NULL
+
+trauma <- CreateSeuratObject(counts = cell_bender_mat_subset, project = "trauma", min.cells = 3, min.features = 200, meta.data = Soup_meta)
+dim(trauma)
+#keep only cells which we have metadata and thus cell assignments for
+#trauma <- subset(trauma, cells = colnames(trauma)[!is.na(trauma[[]][, "soup_status"])])
+#dim(trauma)
+
+```
+
+```{r}
+grep(rownames(trauma), pattern = "^COX1(\\.\\d+)?$", value = T) -> Cox1
+grep(rownames(trauma), pattern = '^COX2(\\.\\d+)?$', value = T) -> Cox2
+grep(rownames(trauma), pattern = '^ATP8(\\.\\d+)?$', value = T) -> Atp8
+grep(rownames(trauma), pattern = '^ATP6(\\.\\d+)?$', value = T) -> Atp6
+grep(rownames(trauma), pattern = '^COX3(\\.\\d+)?$', value = T) -> Cox3
+grep(rownames(trauma), pattern = '^ND1(\\.\\d+)?$', value = T) -> nu1m
+grep(rownames(trauma), pattern = '^ND2(\\.\\d+)?$', value = T) -> nu2m
+grep(rownames(trauma), pattern = '^ND3(\\.\\d+)?$', value = T) -> nu3m
+grep(rownames(trauma), pattern = '^ND4(\\.\\d+)?$', value = T) -> nu4m
+grep(rownames(trauma), pattern = '^ND4L(\\.\\d+)?$', value = T) -> nu4lm
+grep(rownames(trauma), pattern = '^ND5(\\.\\d+)?$', value = T) -> nu5m
+grep(rownames(trauma), pattern = '^ND6(\\.\\d+)?$', value = T) -> nu6m
+grep(rownames(trauma), pattern = '^CYB(\\.\\d+)?$', value = T) -> cyb
+
+mito <- c(Cox1, Cox2, Atp8, Atp6, Cox3, nu1m, nu2m, nu3m, nu4m, nu4lm,nu5m, nu6m, cyb)
+mito
+```
+
+```{r}
+percent.mito <- Matrix::colSums(GetAssayData(trauma, layer = "counts")[mito,])/Matrix::colSums(GetAssayData(trauma, layer = "counts"))
+trauma$percent.mito <- percent.mito
+VlnPlot(trauma, features = c("nFeature_RNA", "nCount_RNA", 'percent.mito'), ncol = 3)
+FeatureScatter(trauma, feature1 = "nCount_RNA", feature2 = "nFeature_RNA")
+FeatureScatter(trauma, feature1 = "nFeature_RNA", feature2 = "percent.mito")
+```
+
+```{r}
+dim(trauma)
+trauma <- subset(trauma, subset = percent.mito < 0.07)
+dim(trauma)
+
+```
+
+```{r}
+trauma <- NormalizeData(trauma, normalization.method = "LogNormalize", scale.factor = 10000)
+trauma <- FindVariableFeatures(trauma, selection.method = "vst", nfeatures = 2000)
+
+#10 most hvg, standard seurat pipeline
+top10 <- head(VariableFeatures(trauma), 10)
+
+# plot variable genes with + without labels
+plot1 <- VariableFeaturePlot(trauma)
+plot2 <- LabelPoints(plot = plot1, points = top10, repel = TRUE)
+plot1 + plot2
+
+trauma <- ScaleData(trauma)
+
+trauma <- RunPCA(trauma, features = VariableFeatures(object = trauma))
+
+#paper used elbow so we will see that too
+ElbowPlot(trauma, ndims = 50)
+```
+
+```{r}
+set.seed(25)
+trauma <- FindNeighbors(trauma, dims = 1:25)
+trauma <- FindClusters(trauma, resolution = 0.5)
+
+#run umap
+trauma <- RunUMAP(trauma, dims = 1:25)
+
+#plot umap
+DimPlot(trauma, reduction = "umap", label = T)
+```
+
+```{r}
+trauma.markers <- FindAllMarkers(trauma)
+```
+
+```{r}
+table(trauma$seurat_clusters, trauma$soup_status)
+```
+
+So seems there are about 200 macrophages/immune cells (cluster 9) (and 1/3 of these cells are doublets unfortunately) at 3h over 5 biological replicates. Using the souporcell assignments we can see the total number of immune cells from each replicate is:
+
+```{r}
+soup <- as.character(trauma$soup_assign)
+keep <- !is.na(soup) & grepl("^-?[0-9]+$", soup)
+
+table(
+  trauma$seurat_clusters[keep],
+  soup[keep]
+)
+```
+
+so singlets from the immune population are here, so in affect there are 3 biological replicates in the immune cells for this time point
+
+```         
+ 9   63  31  63   6  48
+```
+
+just confirm this is the only immune population
+
+```{r}
+VlnPlot(trauma, 'PTPRC')
+```
+
+Yes, cluster 9 obviously immune cells and rest are negative. We can pull those out and subcluster to see if there are any obvious subsets.
+
+```{r}
+
+immune <- subset(trauma, idents = '9')
+dim(immune)
+```
+
+```{r}
+immune <- NormalizeData(immune, normalization.method = "LogNormalize", scale.factor = 10000)
+immune <- FindVariableFeatures(immune, selection.method = "vst", nfeatures = 2000)
+
+#10 most hvg, standard seurat pipeline
+top10 <- head(VariableFeatures(immune), 10)
+
+# plot variable genes with + without labels
+plot1 <- VariableFeaturePlot(immune)
+plot2 <- LabelPoints(plot = plot1, points = top10, repel = TRUE)
+plot1 + plot2
+
+immune <- ScaleData(immune)
+
+immune <- RunPCA(immune, features = VariableFeatures(object = immune))
+
+#paper used elbow so we will see that too
+ElbowPlot(immune, ndims = 50)
+```
+
+```{r}
+set.seed(25)
+immune <- FindNeighbors(immune, dims = 1:10)
+immune <- FindClusters(immune, resolution = 0.4)
+
+#run umap
+immune <- RunUMAP(immune, dims = 1:10)
+
+#plot umap
+DimPlot(immune, reduction = "umap", label = T)
+DimPlot(immune, reduction = 'umap', group.by = 'soup_assign')
+DimPlot(immune, reduction = 'umap', group.by = 'soup_status')
+```
+
+```{r}
+immune.markers <- FindAllMarkers(immune)
+```
+
+```{r}
+VlnPlot(immune, 'PTPRC')
+VlnPlot(immune, 'CSF1R')
+VlnPlot(immune, 'MARCO')
+VlnPlot(immune, 'CD3E')
+VlnPlot(immune, 'LCK')
+VlnPlot(immune, 'APOE')
+```
+
+lets remove doublets and rerun...seems cluster 4 is funky
+
+Let's try and fish out all doublets
+
+```{r}
+# Recovering the intra-sample doublets:
+
+sce <- as.SingleCellExperiment(immune, assay = "RNA")
+
+SingleCellExperiment::reducedDim(sce, "PCA") <-
+  Embeddings(immune, "pca")[colnames(sce), , drop = FALSE]
+
+doublets <- scDblFinder::recoverDoublets(
+  sce,
+  use.dimred = "PCA",
+  doublets = immune$soup_status == "doublet",
+  samples = table(
+    as.character(
+      immune$soup_assign[immune$soup_status == "singlet"]
+    )
+  )
+)
+
+# Add results to Seurat
+immune$predicted <- doublets$predicted
+```
+
+```{r}
+
+umap <- Embeddings(immune, "umap")
+
+# Match metadata and doublet results to the UMAP cell order
+idx <- match(rownames(umap), colnames(immune))
+
+df <- data.frame(
+  UMAP_1 = umap[, 1],
+  UMAP_2 = umap[, 2],
+  proportion = doublets$proportion[idx],
+  predicted = doublets$predicted[idx],
+  soup_status = immune$soup_status[idx]
+)
+
+p1 <- ggplot(df, aes(UMAP_1, UMAP_2)) +
+  geom_point(aes(colour = proportion), size = 0.5) +
+  scale_colour_viridis_c() +
+  ggtitle("Doublet proportions") +
+  theme_classic()
+
+p2 <- ggplot(df, aes(UMAP_1, UMAP_2)) +
+  geom_point(aes(colour = soup_status), size = 0.5) +
+  ggtitle("Known doublets") +
+  theme_classic()
+
+p3 <- ggplot(df, aes(UMAP_1, UMAP_2)) +
+  geom_point(colour = "grey", size = 0.5) +
+  geom_point(
+    data = df[df$predicted %in% TRUE, ],
+    colour = "red",
+    size = 0.5
+  ) +
+  ggtitle("Predicted intra-sample doublets") +
+  theme_classic()
+
+p4 <- DimPlot(immune, reduction = "umap", label = T) + NoLegend()
+
+gridExtra::grid.arrange(p1, p2, p3, p4, ncol = 2)
+```
+
+```{r}
+ggplot(df, aes(x = factor(immune$seurat_clusters), y = proportion, colour = predicted)) +
+  geom_jitter(width = 0.2, height = 0, size = 0.5) +
+  labs(x = "Label", y = "Doublet score", colour = "Doublet call") +
+  theme_classic()
+```
+
+```{r}
+#subset so that we only have souporcell called singlets and predicted singlets
+immune_singlets <- subset(
+  immune,
+  subset = soup_status == "singlet" & predicted == FALSE
+)
+
+immune_singlets <- NormalizeData(immune_singlets, normalization.method = "LogNormalize", scale.factor = 10000)
+immune_singlets <- FindVariableFeatures(immune_singlets, selection.method = "vst", nfeatures = 2000)
+
+#10 most hvg, standard seurat pipeline
+top10 <- head(VariableFeatures(immune_singlets), 10)
+
+# plot variable genes with + without labels
+plot1 <- VariableFeaturePlot(immune_singlets)
+plot2 <- LabelPoints(plot = plot1, points = top10, repel = TRUE)
+plot1 + plot2
+
+immune_singlets <- ScaleData(immune_singlets)
+
+immune_singlets <- RunPCA(immune_singlets, features = VariableFeatures(object = immune_singlets))
+
+#paper used elbow so we will see that too
+ElbowPlot(immune_singlets, ndims = 50)
+```
+
+```{r}
+set.seed(25)
+immune_singlets <- FindNeighbors(immune_singlets, dims = 1:15)
+immune_singlets <- FindClusters(immune_singlets, resolution = 0.8)
+
+#run umap
+immune_singlets <- RunUMAP(immune_singlets, dims = 1:15)
+
+#plot umap
+DimPlot(immune_singlets, reduction = "umap", label = T)
+DimPlot(immune_singlets, reduction = 'umap', group.by = 'soup_assign')
+DimPlot(immune_singlets, reduction = 'umap', group.by = 'soup_status')
+```
+
+```{r}
+singlets.immune.markers <- FindAllMarkers(immune_singlets)
+write.table(singlets.immune.markers, '20261111.singlet.immune.markers', sep = '\t', quote = F)
+VlnPlot(immune_singlets, 'PTPRC')
+VlnPlot(immune_singlets, 'CSF1R')
+VlnPlot(immune_singlets, 'MARCO')
+VlnPlot(immune_singlets, 'CD3E')
+VlnPlot(immune_singlets, 'LCK')
+VlnPlot(immune_singlets, 'APOE')
+VlnPlot(immune_singlets, 'ZAP70')
+VlnPlot(immune_singlets, 'STAT4')
+VlnPlot(immune_singlets, 'STAT3')
+VlnPlot(immune_singlets, 'IFNGR1')
+```
+
+```{r}
+Idents(immune) <- "seurat_clusters"
+
+celltype_labels <- c(
+  "0" = "Monocyte/macrophage-like - PLBD1+",
+  "1" = "Macrophages - provisional",
+  "2" = "Macrophage-like - ribosomal-high",
+  "3" = "Cycling macrophage-like",
+  "4" = "Unresolved immune cells"
+)
+
+
+# rename identities and save annotations in metadata
+immune <- RenameIdents(immune, celltype_labels)
+immune$predicted_celltype <- Idents(immune)
+```
+
+```{r}
+#saveRDS(immune_singlets, file = '3h_immune_singlets.rds')
+```
+
+Lets also make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
+
+```{r}
+#recovering the intra-sample doublets from full dataset
+
+sce.trauma <- as.SingleCellExperiment(trauma, assay = "RNA")
+
+SingleCellExperiment::reducedDim(sce.trauma, "PCA") <-
+  Embeddings(trauma, "pca")[colnames(sce.trauma), , drop = FALSE]
+
+doublets.TR <- scDblFinder::recoverDoublets(
+  sce.trauma,
+  use.dimred = "PCA",
+  doublets = trauma$soup_status == "doublet",
+  samples = table(
+    as.character(
+      trauma$soup_assign[trauma$soup_status == "singlet"]
+    )
+  )
+)
+
+# add results to Seurat
+trauma$predicted <- doublets.TR$predicted
+```
+
+```{r}
+
+umap.TR <- Embeddings(trauma, "umap")
+
+# Match metadata and doublet results to the UMAP cell order
+idx <- match(rownames(umap.TR), colnames(trauma))
+
+df2 <- data.frame(
+  UMAP_1 = umap.TR[, 1],
+  UMAP_2 = umap.TR[, 2],
+  proportion = doublets.TR$proportion[idx],
+  predicted = doublets.TR$predicted[idx],
+  soup_status = trauma$soup_status[idx]
+)
+
+p1 <- ggplot(df2, aes(UMAP_1, UMAP_2)) +
+  geom_point(aes(colour = proportion), size = 0.5) +
+  scale_colour_viridis_c() +
+  ggtitle("Doublet proportions") +
+  theme_classic()
+
+p2 <- ggplot(df2, aes(UMAP_1, UMAP_2)) +
+  geom_point(aes(colour = soup_status), size = 0.5) +
+  ggtitle("Known doublets") +
+  theme_classic()
+
+p3 <- ggplot(df2, aes(UMAP_1, UMAP_2)) +
+  geom_point(colour = "grey", size = 0.5) +
+  geom_point(
+    data = df2[df2$predicted %in% TRUE, ],
+    colour = "red",
+    size = 0.5
+  ) +
+  ggtitle("Predicted intra-sample doublets") +
+  theme_classic()
+
+p4 <- DimPlot(trauma, reduction = "umap", label = T) + NoLegend()
+
+gridExtra::grid.arrange(p1, p2, p3, p4, ncol = 2)
+```
+
+```{r}
+p1 <- ggplot(df2, aes(x = factor(trauma$seurat_clusters), y = proportion, colour = predicted)) +
+  geom_jitter(width = 0.2, height = 0, size = 0.5) +
+  labs(x = "Label", y = "Doublet score", colour = "Doublet call") +
+  theme_classic()
+
+
+p2 <- ggplot(df2, aes(x = factor(trauma$seurat_clusters), y = proportion, colour = soup_status)) +
+  geom_jitter(width = 0.2, height = 0, size = 0.5) +
+  labs(x = "Label", y = "Doublet score", colour = "Souporcell call") +
+  theme_classic()
+
+p1 + p2
+```
+
+```{r}
+#subset so that we only have souporcell called singlets and predicted singlets
+all_singlets <- subset(
+  trauma,
+  subset = soup_status == "singlet" & predicted == FALSE
+)
+
+all_singlets <- NormalizeData(all_singlets, normalization.method = "LogNormalize", scale.factor = 10000)
+all_singlets <- FindVariableFeatures(all_singlets, selection.method = "vst", nfeatures = 2000)
+
+#10 most hvg, standard seurat pipeline
+top10 <- head(VariableFeatures(all_singlets), 10)
+
+# plot variable genes with + without labels
+plot1 <- VariableFeaturePlot(all_singlets)
+plot2 <- LabelPoints(plot = plot1, points = top10, repel = TRUE)
+plot1 + plot2
+
+all_singlets <- ScaleData(all_singlets)
+
+all_singlets <- RunPCA(all_singlets, features = VariableFeatures(object = all_singlets))
+
+#paper used elbow so we will see that too
+ElbowPlot(all_singlets, ndims = 50)
+```
+
+```{r}
+set.seed(25)
+all_singlets <- FindNeighbors(all_singlets, dims = 1:20)
+all_singlets <- FindClusters(all_singlets, resolution = 0.6)
+
+#run umap
+all_singlets <- RunUMAP(all_singlets, dims = 1:20)
+
+#plot umap
+DimPlot(all_singlets, reduction = "umap", label = T)
+DimPlot(all_singlets, reduction = 'umap', group.by = 'soup_assign')
+DimPlot(all_singlets, reduction = 'umap', group.by = 'soup_status')
+```
+
+```{r}
+table(all_singlets$seurat_clusters, all_singlets$soup_assign)
+```
+
+```{r}
+
+#visualize the above table 
+tab <- table(
+  Cluster = all_singlets$seurat_clusters,
+  Donor = all_singlets$soup_assign
+)
+
+df <- as.data.frame(tab)
+
+ggplot2::ggplot(df, ggplot2::aes(Donor, Cluster, fill = Freq)) +
+  ggplot2::geom_tile(colour = "grey90") +
+  ggplot2::geom_text(
+    ggplot2::aes(
+      label = Freq,
+      colour = Freq > max(Freq) * 0.5
+    ),
+    size = 3
+  ) +
+  ggplot2::scale_colour_manual(
+    values = c("FALSE" = "black", "TRUE" = "white"),
+    guide = "none"
+  ) +
+  ggplot2::scale_fill_gradient(
+    low = "white",
+    high = "#54278F",
+    limits = c(0, max(df$Freq))
+  ) +
+  ggplot2::labs(x = "Donor", y = "Seurat cluster", fill = "Cell count") +
+  ggplot2::theme_minimal() +
+  ggplot2::theme(panel.grid = ggplot2::element_blank())
+```
+
+```{r}
+all.singlets.markers <- FindAllMarkers(all_singlets)
+```
+
+```{r}
+
+celltype_labels <- c(
+  "0"  = "Basal epidermis - COL17A1+",
+  "1"  = "Epidermis - HSD17B2+",
+  "2"  = "Epidermis - GSTP1+",
+  "3"  = "Basal epidermis - SPARC+",
+  "4"  = "Epidermis - unresolved subtype",
+  "5"  = "Differentiated epidermis - UPK3B+",
+  "6"  = "Differentiated epidermis - UPK1B+",
+  "7"  = "Cycling epidermis - UBE2C+",
+  "8"  = "Cycling epidermis - TOP2A+",
+  "9"  = "Macrophages",
+  "10" = "Chondrogenic connective tissue",
+  "11" = "Neuroendocrine-like",
+  "12" = "Secretory epithelial-like - CCK+",
+  "13" = "Differentiated epidermis - TGM1/CDSN+"
+)
+
+# Reset to numeric clusters and apply the corrected mapping
+Idents(all_singlets) <- "seurat_clusters"
+all_singlets <- RenameIdents(all_singlets, celltype_labels)
+
+# Save annotations in metadata
+all_singlets$predicted_celltype <- Idents(all_singlets)
+```
+
+```{r}
+saveRDS(all_singlets, 'results/3hpa.all.singlets.rds')
+```
+
+```{r}
+dim(all_singlets)
+```

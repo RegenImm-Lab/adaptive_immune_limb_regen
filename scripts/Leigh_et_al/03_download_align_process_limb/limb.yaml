@@ -1,5 +1,5 @@
 project_name : 'AxoSC3'
-project_dir : '/lunarc/nobackup/projects/regen_immuno/LabMemberScratchDir/Nick/axolotl/outs/20231128_Intact_Contra'
+project_dir : '/change_to_your/directory/of/interest/Intact_Contra'
 
 paths :
   bowtie_dir : '/Softwares/bowtie-1.1.1/'

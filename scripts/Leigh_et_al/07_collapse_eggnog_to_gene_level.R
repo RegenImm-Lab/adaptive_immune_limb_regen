@@ -3,8 +3,8 @@ library(readr)
 library(stringr)
 
 # --- Paths ---
-eggnog_path <- "/Users/nickleigh/Library/CloudStorage/OneDrive-LundUniversity/Dokument/Data/2025/axolotl/axolotl_eggnog.emapper.annotations"
-gff_path    <- "/Users/nickleigh/Desktop/GCF_040938575.1_UKY_AmexF1_1_genomic.gff"
+eggnog_path <- "axolotl_eggnog.emapper.annotations"
+gff_path    <- "GCF_040938575.1_UKY_AmexF1_1_genomic.gff"
 
 # --- Read EggNOG emapper annotations (skip commented header lines) ---
 eggnog <- read.delim(
@@ -138,7 +138,7 @@ message(sprintf("Mapped to genes: %d", sum(!is.na(eggnog_joined$gene_id))))
 message(sprintf("Distinct genes (mapped): %d", n_distinct(eggnog_joined$gene_id[!is.na(eggnog_joined$gene_id)])))
 message(sprintf("Union-per-gene rows: %d", nrow(eggnog_union_per_gene)))
 
-save_path <- "/Users/nickleigh/Library/CloudStorage/OneDrive-LundUniversity/Dokument/Data/2025/axolotl/axolotl_eggnog_union_per_gene.tsv"
+save_path <- "axolotl_eggnog_union_per_gene.tsv"
 
 write_tsv(eggnog_union_per_gene, file = save_path)
 

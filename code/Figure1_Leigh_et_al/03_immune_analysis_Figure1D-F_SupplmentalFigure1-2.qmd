@@ -1,0 +1,348 @@
+---
+title: "03_immune_analysis_Figure1D-E_SupplmentalFigure_1-2"
+author: "Nick Leigh"
+format: html
+editor: visual
+---
+
+## Subcluster immune cells and perform immune related analyses related to Figure 1D-E and Supplemental Figures 1-2
+
+```{r}
+library(ggplot2)
+library(Seurat)
+library(CyteTypeR)
+library(scCustomize)
+library(tidyverse)
+```
+
+```{r}
+readRDS('results/merged_post_annotation.rds') -> merged
+```
+
+```{r}
+#make an immune only seurat obj
+Idents(merged) <- merged$cytetype_annotation
+immune = merged[,Idents(merged) %in% c("Myeloid phagocyte", "Macrophage", "B cell", "Cytotoxic alpha-beta T lymphocyte", 'Neutrophil')]
+dim(immune)
+#[1] 29653  8386
+set.seed(1234)
+immune[["RNA"]] <- split(immune[["RNA"]], f = immune$batch)
+immune = FindVariableFeatures(immune, verbose = FALSE)
+immune = ScaleData(immune, assay = "RNA")
+immune = RunPCA(immune, npcs = 50, verbose = F)
+ElbowPlot(immune, ndims = 50)
+immune <- IntegrateLayers(object = immune, 
+                          method = CCAIntegration, orig.reduction = "pca", 
+                          new.reduction = "integrated_immune", verbose = FALSE)
+
+immune <- RunUMAP(immune, reduction = "integrated_immune", dims = 1:25, reduction.name = "umap_immune")
+
+immune <- FindNeighbors(immune, reduction = "integrated_immune", dims = 1:25, k.param = 20, prune.SNN = 1 /15)
+
+immune <- FindClusters(immune, graph.name = "RNA_snn", resolution = 0.75, algorithm = 1)
+
+#inspect
+
+DimPlot(immune, reduction = "umap_immune", group.by = c("RNA_snn_res.0.75", 'batch'), label=T) + ggtitle("batch")
+DimPlot(immune, reduction = "umap_immune", split.by = 'batch', label=T) + ggtitle("batch") 
+
+immune <- JoinLayers(immune)
+
+Idents(immune) <- immune$RNA_snn_res.0.75
+immune.markers <- FindAllMarkers(immune, only.pos = TRUE)
+
+
+```
+
+append gene description info to the marker file
+
+```{r}
+gff_data <- read_tsv("GCF_040938575.1_UKY_AmexF1_1_genomic.gff", comment = "#", col_names = FALSE)
+
+# Filter for rows where column 3 is 'gene'
+gene_rows <- gff_data %>% filter(X3 == "gene")
+
+# Extract gene ID and description from column 9
+gene_info <- gene_rows %>%
+  mutate(
+    gene_id = str_extract(X9, "gene=[^;]+"),
+    gene_id = str_replace(gene_id, "gene=", ""),
+    gene_annotation = str_extract(X9, "description=[^;]+"),
+    gene_annotation = str_replace(gene_annotation, "description=", "")
+  ) %>%
+  dplyr::select(gene_id, gene_annotation)
+annotated.immune.markers <- immune.markers %>%
+  left_join(gene_info, by = c("gene" = "gene_id"))
+```
+
+```{r}
+
+##now annotate
+#prepped_data_immune <- PrepareCyteTypeR(immune,
+#                                 annotated.immune.markers,
+#                                 n_top_genes = 50,
+#                                 group_key = 'seurat_clusters',
+#                                 aggregate_metadata = TRUE,
+#                                 coordinates_key = "umap_immune")
+#
+#metadata <- list(
+#  title = 'My scRNA-seq analysis of axolotl limb regeneration',
+#  run_label = 'immune_analysis',
+#  experiment_name = 'inDrops_axo',
+#  "DOI" = "https://doi.org/10.1038/s41467-018-07604-0",
+#  "GEO_Accession" = " GSE121737")
+#
+#results_immune <- suppressMessages(
+#  suppressWarnings(
+#    invisible(
+#      capture.output(
+#        CyteTypeR(
+#          obj = immune,
+#          prepped_data = prepped_data_immune,
+#          study_context = "subsetted immune cells from axolotl limb regeneration time #course, all primary cells, use gene_annotation column of metadata when only LOC ID is #presentin the gene column",
+#          metadata = metadata
+#        )
+#      )
+#    )
+#  )
+#)
+#
+#
+```
+
+```{r}
+#cyte reviewed manual annotations
+
+celltype_map <- c(
+  "0"  = "LECT2+ myeloid cells",
+  "1"  = "T cells",
+  "2"  = "GPNMB+ macrophages",
+  "3"  = "TNFRSF6B+ macrophages",
+  "4"  = "Complement high macrophages",
+  "5"  = "Ferritin-high cells",
+  "6"  = "Basal keratinocytes",
+  "7"  = "B cells",
+  "8"  = "LINX1-like+ myeloid cells",
+  "9"  = "Erythroid precursor-like cells",
+  "10" = "Neutrophil-like granulocytes",
+  "11" = "Naive T cells",
+  "12" = "NK-like cytotoxic lymphocytes",
+  "13" = "Plasma cells",
+  "14" = "Cycling cytotoxic T cells",
+  "15" = "FLT3+ IL12B+ NK receptor+ cells",
+  "16" = "Mast cells",
+  "17" = "Inflammatory myeloid cells",
+  "18" = "Osteoclasts",
+  "19" = "HSP70+ T cells",
+  "20" = "Fibroblasts",
+  "21" = "PRG3+ perforin-like+ cytotoxic cells"
+)
+
+immune <- RenameIdents(immune, celltype_map)
+
+
+#Ferritin-high cells, Basal keratinocytes, Fibroblasts, and Erythroid precursor-like cells will be removed since they are non-immune
+
+immune_filtered <- subset(immune, idents = c('Ferritin-high cells', 'Basal keratinocytes', 'Fibroblasts', 'Erythroid precursor-like cells'), invert = TRUE)
+dim(immune)
+dim(immune_filtered)
+```
+
+## Supplemental Figure 1
+
+```{r}
+immune_filtered <- NormalizeData(immune_filtered)
+all.genes <- rownames(immune_filtered)
+immune_filtered <- ScaleData(immune_filtered, features = all.genes)
+
+#supplemental Figure 
+top10 <- annotated.immune.markers %>%
+  filter(!cluster %in% c(5, 6, 9, 20), avg_log2FC > 1) %>%  # exclude clusters + keep FC > 1
+  group_by(cluster) %>%
+  slice_head(n = 10) %>%
+  ungroup()
+
+#heatmap will be better if LOC is replaced with informative gene_annotation informatoin
+genes <- top10$gene
+
+#anywith with LOC turns sto gene_annotation instead
+labels <- ifelse(
+  grepl("^LOC", top10$gene),       
+  top10$gene_annotation,           
+  top10$gene                       
+)
+
+# Name the vector for scale_y_discrete()
+names(labels) <- genes
+
+set.seed(42)
+
+# Define once
+celltypes <- levels(Idents(immune_filtered))
+
+pal <- setNames(
+  scCustomize::DiscretePalette_scCustomize(
+    num_colors = length(celltypes),
+    palette = "polychrome"
+  ),
+  celltypes
+)
+
+heatmap <- DoHeatmap(
+  object = immune_filtered,
+  features = genes,
+  cells = Random_Cells_Downsample(
+    seurat_object = immune_filtered,
+    num_cells = 150,
+    allow_lower = TRUE
+  ),
+  group.colors = unname(pal[levels(Idents(immune_filtered))])
+) + NoLegend()
+
+heatmap
+
+
+heat <- heatmap + scale_y_discrete(labels = labels)
+
+heat
+```
+
+```{r}
+#save plot
+ggsave("Figures/SupplementalFigure1.pdf", plot = heat, width = 30, height = 30, units = "in", limitsize = F) 
+```
+
+## Figure 1C
+
+```{r}
+#Figure 1C
+set.seed(50)
+DimPlot_scCustom(
+  immune_filtered,
+  reduction = "umap_immune",
+  repel = TRUE,
+  label = T,
+  pt.size = 0.5
+) + scale_color_manual(values = pal) +  
+  theme_minimal(base_size = 14) +
+  theme(
+    panel.grid = element_blank(),
+    axis.title = element_blank(),
+    axis.text = element_blank(),
+    legend.position = "none",
+    legend.title = element_blank(),
+  )  -> p1_umap
+
+p1_umap
+```
+
+```{r}
+ggsave("Figures/Figure1C.pdf", plot = p1_umap, width = 10, height =10, units = "in") 
+```
+
+## Supplemental Figure 1
+
+```{r}
+immune_filtered$annotated_celltype <- Idents(immune_filtered)
+
+#now get dynamics across regeneration
+time_col  <- "group"              # regeneration stage
+rep_col   <- "sample_id"          # replicate/sample
+annot_col <- "annotated_celltype"     # fine-grained cell type labels
+
+stage_levels <- c("limb", "dpa3", "dpa14", "dpa23")
+
+# --- Metadata table from Seurat object ---
+immune_md <- immune_filtered@meta.data %>%
+  tibble::rownames_to_column("cell") %>%
+  as_tibble()
+
+# set plot order
+immune_md[[time_col]] <- factor(immune_md[[time_col]], levels = stage_levels)
+
+# --- Totals per stage × sample ---
+totals <- immune_md %>%
+  group_by(.data[[time_col]], .data[[rep_col]]) %>%
+  summarise(total_n = n(), .groups = "drop")
+
+# --- Counts per stage × sample × cell type ---
+cluster_counts <- immune_md %>%
+  group_by(.data[[time_col]], .data[[rep_col]], .data[[annot_col]]) %>%
+  summarise(cluster_n = n(), .groups = "drop") %>%
+  # Fill missing combinations with zeros (to match your earlier output)
+  complete(
+    !!sym(time_col),
+    !!sym(rep_col),
+    !!sym(annot_col),
+    fill = list(cluster_n = 0)
+  ) %>%
+  # Join totals and compute per-sample percentages
+  left_join(totals, by = c(time_col, rep_col)) %>%
+  mutate(
+    pct_cluster = ifelse(total_n > 0, 100 * cluster_n / total_n, 0)
+  )
+
+# --- Summary across replicates: mean, SD, SE, 95% CI ---
+sumdf_cluster <- cluster_counts %>%
+  filter(total_n > 0) %>%  # exclude any artificial combos without real cells
+  group_by(.data[[time_col]], .data[[annot_col]]) %>%
+  summarise(
+    mean_pct = mean(pct_cluster, na.rm = TRUE),
+    sd       = sd(pct_cluster, na.rm = TRUE),
+    n        = dplyr::n(),
+    se       = sd / sqrt(n),
+    ci_low   = mean_pct - 1.96 * se,
+    ci_high  = mean_pct + 1.96 * se,
+    .groups  = "drop"
+  )
+
+
+# --- Plot: replicate points, stage means, and CI bars; facet by cell type ---
+dynamics <- ggplot() +
+  # replicate-level points (match your original behavior)
+  geom_point(
+    data = cluster_counts,
+    aes(x = .data[[time_col]], y = pct_cluster, color = .data[[annot_col]]),
+    position = position_jitter(width = 0.18, height = 0),
+    alpha = 0.7, size = 3
+  ) +
+  # mean per stage colored by cell type
+  geom_point(
+    data = sumdf_cluster,
+    aes(x = .data[[time_col]], y = mean_pct, color = .data[[annot_col]]),
+    size = 3
+  ) +
+  # 95% CI
+  geom_errorbar(
+    data = sumdf_cluster,
+    aes(x = .data[[time_col]], ymin = ci_low, ymax = ci_high),
+    width = 0.12, color = "black"
+  ) +
+  scale_color_manual(values = pal) +
+  scale_y_continuous(name = "% of Immune cells", limits = c(0, 100)) +
+  scale_x_discrete(labels = c("limb"  = "Limb",
+                              "dpa3"  = "Wound\nHealing",
+                              "dpa14" = "Early\nBud",
+                              "dpa23" = "Medium\nBud")) +
+  xlab("Regeneration stage") +
+  facet_wrap(vars(.data[[annot_col]]), nrow = 6) +
+  theme_classic(base_size = 12) +
+  theme(
+    strip.text      = element_text(size = 12),
+    axis.text.y     = element_text(size = 12),
+    axis.title.y    = element_text(size = 14),
+    strip.background= element_rect(fill = "grey85", color = NA),
+    legend.position = "none"
+  )
+
+
+dynamics
+```
+
+```{r}
+ggsave("Figures/SupplmentalFigure2.pdf", plot = dynamics, width = 15, height =10, units = "in") 
+```
+
+```{r}
+saveRDS(immune_filtered, 'results/immune_filtered.rds')
+```

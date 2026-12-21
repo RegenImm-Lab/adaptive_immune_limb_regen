@@ -16,7 +16,7 @@ The sample sheet for this data can be above called sample.table.txt. Each set of
 02_download_process_align_early_and_med_bud
 03_download_process_align_WH_and_med_bud
 
-Within each subdirectory you will find the steps we took for download and processing of each sample. We did the following for each. 
+Within each subdirectory of the Leigh et al directory you will find the steps we took for download and processing of each sample. We did the following for each. 
 
 1. Download from SRA using SRAtoolkit v3.0.3 via pre-fetch and fasterq-dump
 2. Concatenate reads and zip using pigz
@@ -28,6 +28,12 @@ Within each subdirectory you will find the steps we took for download and proces
 8. Run Cellbender
 9. Outupt h5ad from Cellbender are then converted to .h5 for use in Seurat.
 10. Now these matrices are ready to load into Seurat and following the analysis provided in the code directory. 
+
+
+Within each subdirectory of the Li et al. directory you will find:
+1) Scripts for fixing headers
+2) Align data using Cellranger
+3) Clean data using Cellbender
 
 ## 2. Analyze
 1. In the 'code' folder above there is a Quarto markdown (Figure_1_paper_markdown.qmd) with all code to reproduce the Figure 1 and Supplemental Figure 1 and 2 in the mansucript. This takes the outputs generated from the steps above, performs clustering, cell annotation, differential expression, and gene ontology analysis.

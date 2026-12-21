@@ -1,0 +1,155 @@
+---
+title: "01_preprocessing.qmd"
+author: "Nick Leigh"
+format: html
+editor: visual
+---
+
+```{r}
+
+library(Seurat)
+library(hdf5r)
+
+#load in data
+set.seed(1234)
+
+#| echo: false
+```
+
+```{r}
+#| label: setup
+#| include: false
+
+knitr::opts_knit$set(
+  root.dir = "/Users/ndleigh/Desktop/Data/2026/Rag1"
+)
+```
+
+Load datasets and combine by batch
+
+```{r}
+files <- c("14dpa1_so_output_filtered_summed_seurat.h5", "14dpa2_so_output_filtered_summed_seurat.h5", 
+           "23dpa1_so_output_filtered_summed_seurat.h5", "23dpa2_so_output_filtered_summed_seurat.h5", 
+           "23dpa3_so_output_filtered_summed_seurat.h5", "23dpa4_so_output_filtered_summed_seurat.h5", 
+           "23dpa5_so_output_filtered_summed_seurat.h5", "23dpa6_so_output_filtered_summed_seurat.h5", 
+           "3dpa1_so_output_filtered_summed_seurat.h5", "3dpa2_so_output_filtered_summed_seurat.h5", 
+           "3dpa3_so_output_filtered_summed_seurat.h5", "Contra1_so_output_filtered_seurat.h5", 
+           "Contra2_so_output_filtered_seurat.h5", "Contra3_so_output_filtered_seurat.h5", 
+           "Intact1_so_output_filtered_seurat.h5", "Intact2_so_output_filtered_seurat.h5")
+
+for (file in files) {
+  obj_name <- paste0("s", sub("_so_output_filtered(_summed)?_seurat\\.h5$", "", file))
+  
+  dgCMatrix_object <- Read10X_h5(
+    file.path("data", file),
+    use.names = TRUE,
+    unique.features = TRUE
+  )
+  
+  seurat_object <- CreateSeuratObject(counts = dgCMatrix_object)
+  assign(obj_name, seurat_object, envir = .GlobalEnv)
+}
+
+
+# Batch 1: 23s14dpa1# Batch 1: 23dpa4, 5, and 6, plus 3dpa1-3
+batch1 <- merge(
+  x = s23dpa4,
+  y = list(s23dpa5,s23dpa6 ,s3dpa1, s3dpa2, s3dpa3),
+  add.cell.ids = c("23dpa4", "23dpa5", "23dpa6", "3dpa1", "3dpa2", "3dpa3"),
+  project = getOption(x = "batch1", default = "indrop")
+)
+
+
+# Batch 2: 23dpa1-3 and 14dpa samples
+batch2 <- merge(
+  x = s23dpa1,
+  y = list(s23dpa2, s23dpa3, s14dpa1, s14dpa2),
+  add.cell.ids = c("23dpa1", "23dpa2", "23dpa3", "14dpa1", "14dpa2"),
+  project = getOption(x = "batch2", default = "indrop")
+)
+
+# Batch 3: Intact and Contra
+batch3 <- merge(
+  x = sIntact1,
+  y = list(sIntact2, sContra1, sContra2, sContra3),
+  add.cell.ids = c("Intact1", "Intact2", "Contra1", "Contra2", "Contra3"),
+  project = getOption(x = "batch3", default = "indrop")
+)
+```
+
+Now perform per batch quality control. First, batch 1:
+
+```{r}
+batch1 <- JoinLayers(batch1)
+#just make sure this will only return mito 
+grep(paste('^MT\\.'), rownames(batch1), value = TRUE)
+
+#add percent mito
+batch1[["percent.mt"]] <- PercentageFeatureSet(batch1, pattern = "^MT\\.")
+
+
+#QC plots
+VlnPlot(batch1, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3, group.by = 'orig.ident')
+plot1 <- FeatureScatter(batch1, feature1 = "nCount_RNA", feature2 = "percent.mt")
+plot2 <- FeatureScatter(batch1, feature1 = "nCount_RNA", feature2 = "nFeature_RNA")
+plot1 + plot2
+
+#fitler batch1
+dim(batch1)
+#[1] 29097 26418
+batch1 <- subset(batch1, subset = nFeature_RNA > 200 & nFeature_RNA < 4000 & percent.mt < 8)
+dim(batch1)
+#[1] 29097 19087
+
+```
+
+Batch 2
+
+```{r}
+#now batch 2 QC
+batch2 <- JoinLayers(batch2)
+batch2[["percent.mt"]] <- PercentageFeatureSet(batch2, pattern = "^MT\\.")
+
+#QC plots
+VlnPlot(batch2, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3, group.by = 'orig.ident')
+plot1 <- FeatureScatter(batch2, feature1 = "nCount_RNA", feature2 = "percent.mt")
+plot2 <- FeatureScatter(batch2, feature1 = "nCount_RNA", feature2 = "nFeature_RNA")
+plot1 + plot2
+
+#fitler batch1
+dim(batch2)
+#[1] 28799 16039
+batch2 <- subset(batch2, subset = nFeature_RNA > 200 & nFeature_RNA < 4500 & percent.mt < 8)
+dim(batch2)
+#[1] 28799 11448
+```
+
+Batch 3
+
+```{r}
+#batch 3 QC
+batch3 <- JoinLayers(batch3)
+batch3[["percent.mt"]] <- PercentageFeatureSet(batch3, pattern = "^MT\\.")
+
+
+#QC plots
+VlnPlot(batch3, features = c("nFeature_RNA", "nCount_RNA", "percent.mt"), ncol = 3, group.by = 'orig.ident')
+plot1 <- FeatureScatter(batch3, feature1 = "nCount_RNA", feature2 = "percent.mt")
+plot2 <- FeatureScatter(batch3, feature1 = "nCount_RNA", feature2 = "nFeature_RNA")
+plot1 + plot2
+
+#fitler batch1
+dim(batch3)
+#[1] 28702 14651
+batch3 <- subset(batch3, subset = nFeature_RNA > 200 & nFeature_RNA < 3750 & percent.mt < 5)
+dim(batch3)
+#[1] 28702 12548
+
+#all three are cleaned now 
+```
+
+```{r}
+saveRDS(batch1, ("results/batch1.rds"))
+saveRDS(batch2, ("results/batch2.rds"))
+saveRDS(batch3, ("results/batch3.rds"))
+```

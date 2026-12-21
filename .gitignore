@@ -1,0 +1,15 @@
+.DS_Store
+data/
+results/
+renv/library/
+renv/staging/
+renv/cellar/
+.Rhistory
+.RData
+.Rproj.user/
+.quarto/
+inDrops/
+resources/
+GCF_040938575.1_UKY_AmexF1_1_genomic.gff
+/.quarto/
+**/*.quarto_ipynb
