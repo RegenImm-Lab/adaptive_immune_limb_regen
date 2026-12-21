@@ -22,15 +22,6 @@ sessionInfo()
 ```
 
 ```{r}
-#| label: setup
-#| include: false
-
-knitr::opts_knit$set(
-  root.dir = "/Users/ndleigh/Desktop/Data/2026/Rag1"
-)
-```
-
-```{r}
 cell_bender_mat <- Read_CellBender_h5_Mat(file_name = "data/Li_et_al/7dpa/cellbender_out.h5")
 dim(cell_bender_mat)
 ```

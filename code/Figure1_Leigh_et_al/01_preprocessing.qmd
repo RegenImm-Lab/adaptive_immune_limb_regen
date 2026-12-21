@@ -16,15 +16,6 @@ set.seed(1234)
 #| echo: false
 ```
 
-```{r}
-#| label: setup
-#| include: false
-
-knitr::opts_knit$set(
-  root.dir = "/Users/ndleigh/Desktop/Data/2026/Rag1"
-)
-```
-
 Load datasets and combine by batch
 
 ```{r}
@@ -41,7 +32,7 @@ for (file in files) {
   obj_name <- paste0("s", sub("_so_output_filtered(_summed)?_seurat\\.h5$", "", file))
   
   dgCMatrix_object <- Read10X_h5(
-    file.path("data", file),
+    file.path("data/Leigh_et_al/", file),
     use.names = TRUE,
     unique.features = TRUE
   )

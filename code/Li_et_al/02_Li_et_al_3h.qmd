@@ -1,5 +1,5 @@
 ---
-title: "20261111_Li_et_al_3h_NCBI"
+title: "Li_et_al_3hpa"
 author: "Nick Leigh"
 format: html
 editor: visual
@@ -20,15 +20,6 @@ library(scCustomize)
 
 #| echo: false
 sessionInfo()
-```
-
-```{r}
-#| label: setup
-#| include: false
-
-knitr::opts_knit$set(
-  root.dir = "/Users/ndleigh/Desktop/Data/2026/Rag1"
-)
 ```
 
 ```{r}

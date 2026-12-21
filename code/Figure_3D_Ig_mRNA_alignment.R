@@ -1,12 +1,3 @@
-# Install Bioconductor packages if needed 
-if (!requireNamespace("BiocManager", quietly = TRUE)) install.packages("BiocManager")
-if (!requireNamespace("DECIPHER", quietly = TRUE)) BiocManager::install("DECIPHER")
-if (!requireNamespace("Biostrings", quietly = TRUE)) BiocManager::install("Biostrings")
-
-# Install CRAN packages if missing
-if (!requireNamespace("ggplot2", quietly = TRUE)) install.packages("ggplot2")
-if (!requireNamespace("reshape2", quietly = TRUE)) install.packages("reshape2")
-
 # Load libraries
 library(DECIPHER)
 library(Biostrings)

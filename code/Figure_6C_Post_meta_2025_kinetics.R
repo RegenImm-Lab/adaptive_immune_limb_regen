@@ -41,6 +41,7 @@ data <- data %>%
          time  = factor(time, levels = c("Early-bud", "Medium-bud", "Palette", "Digit")))
 
 # --- Bootstrap CI function for median ---
+set.seed(34)
 bootstrap_median_ci <- function(x, nboot = 2000, conf = 0.95) {
   boots <- replicate(nboot, median(sample(x, replace = TRUE)))
   ci <- quantile(boots, probs = c((1 - conf)/2, 1 - (1 - conf)/2))

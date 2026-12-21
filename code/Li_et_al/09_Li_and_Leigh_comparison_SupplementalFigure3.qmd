@@ -1,0 +1,1050 @@
+---
+title: "09_Integration_Li_and_Leigh"
+author: "Nick Leigh"
+format: html
+editor: visual
+---
+
+## Integration of Li and Leigh datasets
+
+Goal here is to use the Leigh et al. 2018 dataset as a reference and then overlay the Li et al. timecourse data on it. There is pretty limited immune cells in Li et al, which pared with unequal distribution of biological replicates makes it of limited utility, but it may still provide enough info to help confirm findings from the Leigh dataset.
+
+```{r}
+library(tidyverse)
+library(ggplot2)
+library(tidyr)
+library(Seurat)
+library(dplyr)
+library(patchwork)
+library(readr)
+library(scCustomize)
+library(presto)
+library(edgeR)
+library(matrixStats)
+library(ggrepel)
+
+#| echo: false
+sessionInfo()
+set.seed(1234)
+```
+
+```{r}
+Leigh <- readRDS('results/merged_post_annotation.rds')
+
+#will add time point info and to keep it cleary seperate from Li I'll use written out time points for Leigh study and dpa or hpa for Li
+Leigh$timepoint <- str_remove(Leigh$sample_id, "_[0-9]+$")
+
+control <- readRDS('results/0dpa.all.singlets.rds')
+hpa3 <- readRDS('results/3hpa.all.singlets.rds')
+hpa24 <- readRDS('results/24h.all.singlets.rds')
+dpa3 <- readRDS('results/72h.all.singlets.rds')
+dpa7 <- readRDS('results/7dpa.all.singlets.rds')
+dpa14 <- readRDS('results/14dpa.all.singlets.rds')
+dpa22 <- readRDS('results/22dpa.all.singlets.rds')
+dpa33 <- readRDS('results/33dpa.all.singlets.rds')
+
+control$timepoint <- '0dpa' 
+hpa3$timepoint<- 'hpa3' 
+hpa24$timepoint <- 'hpa24'
+dpa3$timepoint<- 'dpa3'
+dpa7$timepoint<- 'dpa7' 
+dpa14$timepoint <- 'dpa14'
+dpa22$timepoint <- 'dpa22'
+dpa33$timepoint <- 'dpa33'
+
+control$sample_id <- paste(control$timepoint, control$soup_assign, sep = '_')
+hpa3$sample_id <- paste(hpa3$timepoint, hpa3$soup_assign, sep = '_')
+hpa24$sample_id <- paste(hpa24$timepoint, hpa24$soup_assign, sep = '_')
+dpa3$sample_id <- paste(dpa3$timepoint, dpa3$soup_assign, sep = '_')
+dpa7$sample_id <- paste(dpa7$timepoint, dpa7$soup_assign, sep = '_')
+dpa14$sample_id <- paste(dpa14$timepoint, dpa14$soup_assign, sep = '_')
+dpa22$sample_id <- paste(dpa22$timepoint, dpa22$soup_assign, sep = '_')
+dpa33$sample_id <- paste(dpa33$timepoint, dpa33$soup_assign, sep = '_')
+
+
+
+#stage convrsion from dpa to regeneration event  homeostatic (uninjured control, 0 h), trauma (3 h), wound healing (1 d), early-bud blastema (3 d), mid-bud blastema (7 d), late-bud blastema (14 d), palette stage (22 d) and re-differentiated stage (33 d)
+
+#merged all Li samples first
+Li <- merge(control, y = c(hpa3, hpa24, dpa3, dpa7, dpa14, dpa22, dpa33))
+
+#change orig.ident to Li for this dataset (already stashed sample names)
+Li$orig.ident <- 'Li'
+
+#so in terms of potential comparisons between Li and Leigh
+#homeostatic and non_regenerating are both controls and present in both datasets
+#3hpa (trauma) is only in Li
+#24hpa Li is considered WH and that is 3dpa in Leigh and labeld wound healing
+#72hpa Li is called early bud (this seems quite early) which would be early bud/14dpa in Leigh
+#7dpa (medium-bud) from Li would be 23dpa/medium bud in Leigh
+#14dpa late-bud blastema is only in Li
+#22dpa palette stage is only in Li
+#33dpa re-diff stage is only in Li
+```
+
+```{r}
+#change orig.ident to Leigh for this dataset (already stashed sample names elsewhere)
+Leigh$orig.ident <- 'Leigh'
+```
+
+```{r}
+#remove seurat obj that are already merged to save space
+rm(hpa3, hpa24, dpa3, dpa7, dpa22, dpa14, dpa33, control)
+```
+
+```{r}
+
+merged <- merge(Leigh, y = Li)
+```
+
+Get an overview of the data, including some basic metrics on the 2 datasets including 1) total cells, 2) read depth/cell
+
+```{r}
+VlnPlot(merged, features = c("nFeature_RNA", "nCount_RNA"), ncol = 2, group.by = 'orig.ident')
+VlnPlot(merged, features = c("nFeature_RNA", "nCount_RNA"), ncol = 2, group.by = 'timepoint')
+
+dim(Leigh)
+dim(Li)
+```
+
+So with modern processing techniques these datasets are quite similar sized, more depth in Li but more overall genes in Leigh.
+
+Now with a focus on ordering these based on their regeneration stage and seeing the Li versus Leigh replicate distribution.
+
+```{r}
+
+timepoint_order <- c(
+  "0dpa", "non-regenerating", "hpa3", "hpa24", "dpa3",
+  "wound_healing", "early_bud", "dpa7",
+  "medium_bud", "dpa14", "dpa22", "dpa33"
+)
+
+df <- merged@meta.data %>%
+  dplyr::count(timepoint, sample_id, orig.ident, name = "n") %>%
+  dplyr::mutate(
+    timepoint = factor(timepoint, levels = timepoint_order),
+    dataset = orig.ident
+  ) %>%
+  dplyr::arrange(timepoint, sample_id)
+
+# Create gaps between timepoints
+df <- df %>%
+  mutate(
+    group = as.integer(timepoint),
+    x = row_number() + (group - 1) * 1.5
+  )
+
+# Calculate group centers
+group_labels <- df %>%
+  group_by(timepoint) %>%
+  summarise(x = mean(range(x)), .groups = "drop")
+
+# Plot
+ggplot(df, aes(x = x, y = n, fill = dataset)) +
+  geom_col(width = 0.85, color = "black", linewidth = 0.2) +
+  scale_fill_manual(
+    values = c(
+      "Li" = "#377EB8",     # Blue
+      "Leigh" = "#FFD92F"   # Yellow
+    )
+  ) +
+  scale_x_continuous(
+    breaks = group_labels$x,
+    labels = group_labels$timepoint,
+    expand = expansion(add = 0.7)
+  ) +
+  scale_y_continuous(
+    expand = expansion(mult = c(0, 0.05))
+  ) +
+  labs(
+    x = "Regeneration stage",
+    y = "Cell number after QC",
+    fill = "Dataset"
+  ) +
+  theme_classic(base_size = 13) +
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1),
+    legend.position = "right"
+  )
+```
+
+quantify this
+
+```{r}
+df %>%
+  dplyr::group_by(dataset, sample_id) %>%
+  dplyr::summarise(cells = sum(n), .groups = "drop_last") %>%
+  dplyr::summarise(
+    n_samples = dplyr::n(),
+    mean_cells_per_sample = mean(cells),
+    .groups = "drop"
+  )
+```
+
+So while Li has more biological rep there are about 2x more cells per replicate in the Leigh dataset.
+
+```{r}
+
+DefaultAssay(merged) <- "RNA"
+
+merged <- NormalizeData(merged)
+merged <- FindVariableFeatures(merged)
+merged <- ScaleData(merged)
+merged <- RunPCA(merged)
+
+#increase memory limit
+options(future.globals.maxSize = 20 * 1024^3)  
+future::plan("sequential")
+
+set.seed(64)
+merged <- IntegrateLayers(
+  object = merged,
+  method = RPCAIntegration,
+  orig.reduction = "pca",
+  new.reduction = "integrated.rpca",
+  verbose = FALSE
+)
+
+ElbowPlot(merged, ndims = 50)
+merged <- FindNeighbors(merged, reduction = "integrated.rpca", dims = 1:25)
+merged <- FindClusters(merged, resolution = 1)
+merged <- RunUMAP(merged, reduction = "integrated.rpca", dims = 1:25)
+```
+
+```{r}
+saveRDS(merged, 'results/merged.Li.Leigh.post.RPCA.rds')
+```
+
+```{r}
+DimPlot_scCustom(
+  merged, reduction = "umap",
+  group.by = c("orig.ident", 'RNA_snn_res.1')) 
+```
+
+```{r}
+table(merged$orig.ident, merged$seurat_clusters)
+```
+
+```{r}
+JoinLayers(merged) -> merged
+All.Markers.Merged <- FindAllMarkers(
+  merged,
+  assay = "RNA",
+  slot = "data",
+  test.use = "wilcox",
+  only.pos = TRUE,
+  min.pct = 0.25,
+  logfc.threshold = 0.25,
+  max.cells.per.ident = 500,
+  random.seed = 123,
+  densify = FALSE
+)
+```
+
+```{r}
+#these are just quick labels from genAI, without confirmation, just to pull out generically all immune cells
+celltype_labels <- c(
+  "0"  = "Erythrocytes - C0",
+  "1"  = "Cycling-enriched epidermis",
+  "2"  = "Epidermis - CARNS1/C1QL2+",
+  "3"  = "Basal epidermis - LAMC2+",
+  "4"  = "Macrophages - MARCO/C1Q+",
+  "5"  = "Activated connective tissue - CRABP2+",
+  "6"  = "Differentiated epidermis - UPK/CAPN9+",
+  "7"  = "Monocytes/macrophages - PLBD1+",
+  "8"  = "Connective tissue-like - CRABP2/MDK+",
+  "9"  = "Neutrophils",
+  "10" = "Fibroblasts - FBN1/RSPO1+",
+  "11" = "Epidermis - GSTP1/SERPINB5+",
+  "12" = "Differentiated epidermis - TGM1/CDSN+",
+  "13" = "Differentiated epidermis - UMOD/UPK+",
+  "14" = "Epidermis - TP63/NECTIN4+",
+  "15" = "Chondrocytes - C15",
+  "16" = "Basal epidermis - ECRG4+",
+  "17" = "Differentiated epidermis - UPK3A/PLAUR+",
+  "18" = "T cells",
+  "19" = "Erythrocytes - C19",
+  "20" = "Macrophage-like - LGALS9+",
+  "21" = "Unresolved - mitochondrial-enriched",
+  "22" = "Tenocytes",
+  "23" = "Fibroblasts - CLEC3B/DPT+",
+  "24" = "Blood vascular endothelium",
+  "25" = "Chondrogenic - mitochondrial-enriched",
+  "26" = "B cells",
+  "27" = "Osteoclasts",
+  "28" = "Mixed erythroid/cartilage",
+  "29" = "Lymphatic endothelium-like",
+  "30" = "Osteogenic connective tissue",
+  "31" = "Cartilage-associated CT - PRG4+",
+  "32" = "Chondrocytes - CTHRC1+",
+  "33" = "Mixed thrombocyte/erythroid",
+  "34" = "Schwann cells",
+  "35" = "Neuroendocrine/sensory-like",
+  "36" = "Mixed epithelial/erythroid",
+  "37" = "Mixed epithelial/T-cell"
+)
+
+
+# Reset to numeric clusters and apply the corrected mapping
+Idents(merged) <- "seurat_clusters"
+merged <- RenameIdents(merged, celltype_labels)
+
+# Save annotations in metadata
+merged$merged_predicted_celltype <- Idents(merged)
+```
+
+```{r}
+#this is just a generic check based on these generic/quick labels to get an idea of # of immune cells in each dataset...more detailed analysis below
+immune_celltypes <- c(
+  "Macrophages - MARCO/C1Q+",
+  "Monocytes/macrophages - PLBD1+",
+  "Neutrophils",
+  "T cells",
+  "Macrophage-like - LGALS9+",
+  "B cells",
+  "Osteoclasts"
+)
+
+timepoint_order <- c(
+  "0dpa", "non-regenerating", "hpa3", "hpa24", "dpa3", 
+  "wound_healing", "early_bud", "dpa7",
+  "medium_bud", "dpa14", "dpa22", "dpa33"
+)
+
+# Count immune cells per biological replicate
+df_immune <- merged@meta.data %>%
+  filter(merged_predicted_celltype %in% immune_celltypes) %>%
+  dplyr::count(timepoint, sample_id, orig.ident,
+        merged_predicted_celltype, name = "n") %>%
+  mutate(
+    timepoint = factor(timepoint, levels = timepoint_order),
+    dataset = orig.ident
+  ) %>%
+  arrange(timepoint, sample_id)
+
+# Create positions for ALL biological replicates
+# including those with zero immune cells
+# Assign sample positions separately within each dataset
+sample_positions <- merged[[]] %>%
+  dplyr::filter(orig.ident %in% c("Leigh", "Li")) %>%
+  dplyr::distinct(orig.ident, timepoint, sample_id) %>%
+  dplyr::mutate(
+    dataset = factor(orig.ident, levels = c("Leigh", "Li")),
+    timepoint = factor(timepoint, levels = timepoint_order)
+  ) %>%
+  dplyr::group_by(dataset) %>%
+  dplyr::arrange(timepoint, sample_id, .by_group = TRUE) %>%
+  dplyr::mutate(
+    x = dplyr::row_number() + (dplyr::dense_rank(timepoint) - 1) * 1.5
+  ) %>%
+  dplyr::ungroup()
+
+group_labels <- sample_positions %>%
+  dplyr::group_by(dataset, timepoint) %>%
+  dplyr::summarise(x = mean(range(x)), .groups = "drop")
+
+# Join by dataset, timepoint, and sample in case sample IDs are reused
+plot_df <- df_immune %>%
+  dplyr::select(orig.ident, timepoint, sample_id, merged_predicted_celltype, n) %>%
+  dplyr::inner_join(sample_positions, by = c("orig.ident", "timepoint", "sample_id"))
+
+plot_dataset <- function(id) {
+  samples <- dplyr::filter(sample_positions, dataset == id)
+  ticks   <- dplyr::filter(group_labels, dataset == id)
+
+  ggplot(dplyr::filter(plot_df, dataset == id),
+         aes(x = x, y = n, fill = merged_predicted_celltype)) +
+    geom_col(width = 0.85) +
+    geom_hline(yintercept = 100, linetype = "dotted", linewidth = 0.7) +
+    scale_x_continuous(
+      breaks = ticks$x, labels = as.character(ticks$timepoint),
+      limits = range(samples$x) + c(-0.5, 0.5)
+    ) +
+    scale_fill_discrete(limits = immune_celltypes, drop = FALSE) +
+    labs(title = id, x = "Timepoint", y = "Number of immune cells recovered",
+         fill = "Immune cell type") +
+    theme_classic(base_size = 13) +
+    theme(axis.text.x = element_text(angle = 45, hjust = 1))
+}
+
+# Shared y-axis so bar heights are directly comparable
+sample_totals <- plot_df %>%
+  dplyr::group_by(dataset, x) %>%
+  dplyr::summarise(total = sum(n), .groups = "drop")
+
+combined <- patchwork::wrap_plots(
+  plot_dataset("Leigh"), plot_dataset("Li"), nrow = 1, guides = "collect"
+) & coord_cartesian(ylim = c(0, max(100, sample_totals$total)))
+
+combined
+```
+
+Li vs Leigh
+
+quantify immune cells across datasets
+
+```{r}
+df_immune %>%
+  dplyr::group_by(dataset, sample_id) %>%
+  dplyr::summarise(cells = sum(n), .groups = "drop_last") %>%
+  dplyr::summarise(
+    n_samples = dplyr::n(),
+    mean_cells_per_sample = mean(cells),
+    .groups = "drop"
+  )
+```
+
+```{r}
+df_immune %>%
+  dplyr::group_by(dataset, sample_id) %>%
+  dplyr::summarise(total_cells = sum(n), .groups = "drop_last") %>%
+  dplyr::summarise(samples_under_100 = sum(total_cells < 100), .groups = "drop")
+```
+
+So 19 of the 40 Li (and only 1 of 16) samples have less than 100 total immune cells making it very difficult or impossible to perform pseudobulk DE analysis. That's across 7 major immune cell pops meaning that most samples will have very few of each cell type.
+
+Quick inspection of % of cells to see if it looks like that's an obvious difference between the datasets. This obviously can't tell us if this is an adult versus juvenile issue but at least gives us an idea of how these datasets vary in terms of immune cell recovery.
+
+So general conclusions are that the Leigh dataset has both more equal distribution of samples (biological replicates) across each time point and even at homeostasis there are immune cells (and sufficient quantities) which then enables comparisons to the regenerating time points. The Li dataset has quite high immune cell % recovery from 24hpa, 7dpa, and 14dpa, but the rest of the samples have very low immune cell composition while precludes robust comparisons to resting.
+
+A few points from this broader overview that are worth noting 1) can't say if it's the enzyme or the age of the animals but immune cell composition is very different between these two datasets. More specifically, adaptive immune cells can be found in all of the timepoints for the Leigh dataset but really sparse in Li. To put it in perspective the Leigh dataset has a total of 1888 T cells and the Li dataset has 79, B cells is 785 versus 145, and on the opposite side neutrophils are much better represented in the Li dataset (3168 vs. 325 Leigh). Other immune cell subsets are more even Macrophages - MARCO/C1Q+ 1601 (Leigh) 3157 (Li), Monocytes/macrophages - PLBD1+ 2155 (Leigh) 1678 (Li), Macrophage-like - LGALS9+ 1059 (Leigh) 679 (Li)
+
+Okay so now the question is 'Are the findings of cell types retained in other scRNAseq studies in axolotls?' Here I will take my annotations from Leigh immune analysis and perform label transfer.
+
+```{r}
+Leigh_immune <- readRDS('results/immune_filtered.rds')
+
+```
+
+now subset all of the immune cells from the Li dataset
+
+```{r}
+
+Li_immune <- subset(
+  merged,
+  subset = orig.ident == "Li",
+  idents = c("Macrophages - MARCO/C1Q+", "Monocytes/macrophages - PLBD1+",
+             "Macrophage-like - LGALS9+", "Neutrophils", "T cells", "B cells",
+             "Osteoclasts")
+)
+
+dim(Li_immune)
+```
+
+first just analyze Li immune cells without any integration to get an idea of what is there
+
+```{r}
+Li_immune <- NormalizeData(Li_immune, normalization.method = "LogNormalize", scale.factor = 10000)
+Li_immune <- FindVariableFeatures(Li_immune, selection.method = "vst", nfeatures = 2000)
+
+#10 most hvg, standard seurat pipeline
+top10 <- head(VariableFeatures(Li_immune), 10)
+
+# plot variable genes with + without labels
+plot1 <- VariableFeaturePlot(Li_immune)
+plot2 <- LabelPoints(plot = plot1, points = top10, repel = TRUE)
+plot1 + plot2
+
+Li_immune <- ScaleData(Li_immune)
+
+Li_immune <- RunPCA(Li_immune, features = VariableFeatures(object = Li_immune))
+
+#paper used elbow so we will see that too
+ElbowPlot(Li_immune, ndims = 50)
+```
+
+```{r}
+Li_immune <- FindNeighbors(Li_immune, reduction = "pca", dims = 1:15)
+Li_immune <- FindClusters(Li_immune, resolution = 0.3)
+Li_immune <- RunUMAP(Li_immune, reduction = "pca", dims = 1:15)
+
+DimPlot(
+  Li_immune, reduction = "umap",
+  group.by = c("orig.ident", 'seurat_clusters'), label = T) 
+```
+
+```{r}
+Li.markers.first.pass <- FindAllMarkers(Li_immune)
+```
+
+```{r}
+write.table(Li.markers.first.pass, '~/Downloads/Li.markers.first.pass.txt', sep = '\t', quote = F)
+```
+
+quick pass annotations from chatGPT
+
+```{r}
+
+
+li_labels <- c(
+  "0"  = "GPNMB+ APOE+ macrophages",
+  "1"  = "UPP1+ LRG1+ neutrophil-like granulocytes",
+  "2"  = "TREM2-like+ CMKLR1+ macrophages",
+  "3"  = "ARG1+ GFRA1+ neutrophil-like granulocytes",
+  "4"  = "TIMP1+ PLBD1+ monocyte/macrophage-like cells",
+  "5"  = "SIGLEC15+ CA7+ osteoclasts",
+  "6"  = "AXL+ PLXNA4+ macrophages",
+  "7"  = "Interferon-responsive neutrophil-like granulocytes",
+  "8"  = "Larval-globin-high erythroid cells",
+  "9"  = "Lymphocytes, T-cell-enriched with B-cell signal",
+  "10" = "Fibroblast-like connective tissue",
+  "11" = "Basal-like epidermal cells",
+  "12" = "Mast protease+ IL23R+ mast cells",
+  "13" = "KIT+ carboxypeptidase+ mast cells",
+  "14" = "CLCN7+ SLC4A2+ osteoclasts"
+)
+
+
+# remove non immune incl erythroid, connective tissue, and epidermal clusters
+Li_immune <- subset(
+  Li_immune,
+  subset = !(seurat_clusters %in% c("8", "10", "11"))
+)
+
+cluster_id <- as.character(Li_immune$seurat_clusters)
+Li_immune$celltype_first_pass <- unname(li_labels[cluster_id])
+Idents(Li_immune) <- "celltype_first_pass"
+```
+
+```{r}
+DimPlot(Li_immune, group.by = 'celltype_first_pass', label = T) + NoLegend()
+```
+
+```{r}
+
+#try and map Li immune cells to Leigh reference
+DefaultAssay(Leigh_immune) <- "RNA"
+DefaultAssay(Li_immune) <- "RNA"
+Leigh_immune <- JoinLayers(Leigh_immune, assay = "RNA")
+Li_immune    <- JoinLayers(Li_immune, assay = "RNA")
+#Li_immune <- Split_Layers(Li_immune, split.by = 'timepoint')
+Li_immune <- NormalizeData(Li_immune)
+immune.anchors <- FindTransferAnchors(reference = Leigh_immune, query = Li_immune, dims = 1:15, reference.reduction="pca")
+predictions <- TransferData(anchorset = immune.anchors, refdata = Leigh_immune$annotated_celltype, dims = 1:15)
+Li_immune <- AddMetaData(Li_immune, metadata = predictions)
+
+```
+
+```{r}
+table(Li_immune$predicted.id)
+```
+
+```{r}
+
+set.seed(234)
+Leigh_immune <- RunUMAP(
+  Leigh_immune,
+  reduction = "pca",
+  dims = 1:25,
+  reduction.name = "umap.pca.mapping",
+  return.model = TRUE
+)
+
+Li_immune <- MapQuery(
+  anchorset = immune.anchors,
+  reference = Leigh_immune,
+  query = Li_immune,
+  refdata = list(celltype = "annotated_celltype"),
+  reference.reduction = "pca",
+  reduction.model = "umap.pca.mapping"
+)
+
+DimPlot(Li_immune, reduction = "ref.umap",
+        group.by = "predicted.celltype", label = TRUE, repel = TRUE)
+```
+
+```{r}
+celltypes <- sort(unique(c(as.character(Leigh_immune$annotated_celltype),
+                           as.character(Li_immune$predicted.celltype))))
+
+cols <- setNames(
+  Seurat::DiscretePalette(length(celltypes), palette = "polychrome"),
+  celltypes
+)
+p1 <- DimPlot(
+  Leigh_immune, reduction = "umap.pca.mapping", group.by = "annotated_celltype",
+  cols = cols, label = TRUE, label.size = 3, repel = TRUE
+) + NoLegend() + ggtitle("Leigh reference annotations") 
+
+p2 <- DimPlot(
+  Li_immune, reduction = "ref.umap", group.by = "predicted.celltype",
+  cols = cols, label = TRUE, label.size = 3, repel = TRUE
+) + NoLegend() + ggtitle("Li transferred labels") 
+
+p1 + p2
+```
+
+```{r}
+ggsave(
+  filename = "Figures/Supplemental_Figure3A.pdf",
+  plot = p1 + p2,
+  device = grDevices::pdf,
+  width = 16, height = 8, units = "in",
+  useDingbats = FALSE,
+  bg = "white"
+)
+```
+
+Check if these actually make sense
+
+```{r}
+JoinLayers(Li_immune) -> Li_immune
+Idents(Li_immune) <- Li_immune$predicted.celltype
+Li.immune.markers <- FindAllMarkers(Li_immune)
+```
+
+```{r}
+table(Li_immune$predicted.celltype)
+```
+
+```{r}
+table(Leigh_immune$annotated_celltype)
+```
+
+```{r}
+li    <- as.character(Li_immune$predicted.celltype)
+leigh <- as.character(Leigh_immune$annotated_celltype)
+
+# Use the same cell types for both counts
+types <- sort(unique(c(li, leigh)))
+counts <- cbind(
+  Li    = as.integer(table(factor(li, levels = types))),
+  Leigh = as.integer(table(factor(leigh, levels = types)))
+)
+rownames(counts) <- types
+
+# Show the most abundant Leigh reference cell types at the top
+counts <- counts[order(counts[, "Leigh"], decreasing = TRUE), , drop = FALSE]
+df <- as.data.frame(as.table(counts), responseName = "n")
+names(df) <- c("celltype", "dataset", "n")
+df$celltype <- factor(df$celltype, levels = rev(rownames(counts)))
+df$dataset <- factor(df$dataset, levels = c("Leigh", "Li"))
+ggplot(df, aes(dataset, celltype, fill = n)) +
+  geom_tile(color = "grey85") +
+  geom_text(aes(label = scales::comma(n),
+                color = n > 0.35 * max(n)), size = 3.5) +
+  scale_color_manual(values = c("FALSE" = "black", "TRUE" = "white"),
+                     guide = "none") +
+  scale_fill_gradient(
+    low = "white", high = "#114945", transform = "sqrt",
+    limits = c(0, max(df$n)), name = "Cells"
+  ) +
+  scale_x_discrete(position = "top") +
+  labs(x = NULL, y = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(panel.grid = element_blank()) -> heat
+
+heat
+```
+
+```{r}
+ggsave(
+  filename = "results/Supplemental_Figure3B",
+  plot = heat,
+  device = grDevices::pdf,
+  width = 5, height = 10, units = "in",
+  useDingbats = FALSE,
+  bg = "white"
+)
+```
+
+So it seems Li is missing completely Plasma cells and NK-like cytotoxic lymphocytes, just in terms of numbers perforin-like+ cells and hsp70+ t cells and cycling t cells and cytotoxic t cells are quite sparse. Will inspect expression levels between populations to assess label transfer efficacy.
+
+```{r}
+#if desired to inspect
+#write.table(Leigh.immune.markers, '/Leigh.immune.markers.txt', sep = '\t', quote = F)
+```
+
+take top markers that are canonical for each cell type and also distinctive markers from Leigh to help make comparisons to what is in Li.
+
+Now make dotplots of lymphocytes and myeloid cells to see if markers are preseved.
+
+```{r}
+#group into lymphoid versus myeloid subsets, putting FLT3+ IL12B+ NK receptor+ cells in myeloid as this seems likely but its unclear 
+lymph_types <- c(
+  "T cells",
+  "B cells",
+  "Naive T cells",
+  "Cycling cytotoxic T cells",
+  "HSP70+ T cells",
+  "PRG3+ perforin-like+ cytotoxic cells"
+)
+
+myeloid_types <- c(
+  "LECT2+ myeloid cells",
+  "GPNMB+ macrophages",
+  "TNFRSF6B+ macrophages",
+  "Complement high macrophages",
+  "LINX1-like+ myeloid cells",
+  "Neutrophil-like granulocytes",
+  "FLT3+ IL12B+ NK receptor+ cells",
+  "Mast cells",
+  "Inflammatory myeloid cells",
+  "Osteoclasts"
+)
+
+# pulled a few top markers from each subset to display to get a feel for if label transfers were reasonable, adding LOC ids an annotatin in their gene description info to aid interepation
+lymph_marker_panel <- list(
+  "T cells" = c(
+    "LOC138488049", # CCL5-like
+    "LOC138487843", # CD3 delta-like
+    "CTSW",
+    "LOC138516789"  # CD8 alpha-like
+  ),
+  "B cells" = c("CD79B", "CD79A", "CD72", "PAX5"),
+  "Naive T cells" = c("CD28", "TCF7", "CCR7", "S1PR4", "IL7R"),
+  "Cycling cytotoxic T cells" = c("TOP2A", "PCLAF", "TK1", "CDK1"),
+  "HSP70+ T cells" = c(
+    "LOC138521982", # heat shock 70 kDa protein-like
+    "LOC138521988", # heat shock 70 kDa protein
+    "LOC138521983", # heat shock 70 kDa protein-like
+    "SKAP1",
+    "CTSW"
+  ),
+  "PRG3+ perforin-like+ cytotoxic cells" = c(
+    "PRG3",
+    "LOC138580959", # perforin-1-like
+    "CTSW",
+    "GZMA",
+    "LOC138449858"  # NKG7-like
+  )
+)
+
+myeloid_marker_panel <- list(
+  "LECT2+ myeloid cells" = c(
+    "LOC138566970", # LECT2-like
+    "LOC138569267", # cathelicidin-1-like
+    "PLBD1",
+    "LYZ"
+  ),
+  "GPNMB+ macrophages" = c(
+    "GPNMB", "FAXDC2", "ABCA1",
+    "LOC138566704", # ribonuclease T2-like
+    "LOC138453278"  # ferritin light chain-like
+  ),
+  "TNFRSF6B+ macrophages" = c("TNFRSF6B", "CTSL", "FABP1", "LGALS9"),
+  "Complement high macrophages" = c(
+    "C1QC", "C1QB", "CSF1R", "APOE",
+    "LOC138566704" # ribonuclease T2-like
+  ),
+  "LINX1-like+ myeloid cells" = c(
+    "LOC138521923", # Ly-6/neurotoxin-like 1
+    "LOC138581428", # toll-like receptor 2
+    "IL6R",
+    "ENTPD1"
+  ),
+  "Neutrophil-like granulocytes" = c(
+    "CEBPE", "MMP9",
+    "LOC138520773", # chitotriosidase-1-like
+    "LOC138568929", # cathelicidin-related antimicrobial peptide-like
+    "LOC138569267"  # cathelicidin-1-like
+  ),
+  "FLT3+ IL12B+ NK receptor+ cells" = c(
+    "SCGN", "IL12B", "FLT3",
+    "LOC138491338", # natural cytotoxicity receptor 3-like
+    "LOC138580144"  # CD94-like
+  ),
+  "Mast cells" = c(
+    "LOC138569556", # mast cell protease 1A-like
+    "LOC138577383", # mast cell protease 1A-like
+    "LOC138526331", # interleukin-1 receptor-like 1
+    "GATA3",
+    "HDC"
+  ),
+  "Inflammatory myeloid cells" = c(
+    "ACOD1", "TNFRSF9",
+    "LOC138492062", # interleukin-1 beta-like
+    "LOC138515866", # interleukin-8-like
+    "LOC138488045"  # CCL4-like
+  ),
+  "Osteoclasts" = c(
+    "LOC138578972", # cathepsin K-like
+    "SIGLEC15", "CA7", "SLC4A2", "CTSK"
+  )
+)
+
+```
+
+```{r}
+
+#subset seurat objects so we plot only Li or Leigh lymph or myeloid
+Leigh_lymph <- subset(
+  Leigh_immune,
+  cells = colnames(Leigh_immune)[Leigh_immune$annotated_celltype %in% lymph_types]
+)
+Li_lymph <- subset(
+  Li_immune,
+  cells = colnames(Li_immune)[Li_immune$predicted.celltype %in% lymph_types]
+)
+Leigh_myeloid <- subset(
+  Leigh_immune,
+  cells = colnames(Leigh_immune)[Leigh_immune$annotated_celltype %in% myeloid_types]
+)
+Li_myeloid <- subset(
+  Li_immune,
+  cells = colnames(Li_immune)[Li_immune$predicted.celltype %in% myeloid_types]
+)
+
+lymph_marker_panel <- unique(unlist(lymph_marker_panel, use.names = FALSE))
+myeloid_marker_panel <- unique(unlist(myeloid_marker_panel, use.names = FALSE))
+
+#Dotplots for ach 
+p1 <- Seurat::DotPlot(
+  Leigh_lymph, features = lymph_marker_panel, assay = "RNA",
+  group.by = "annotated_celltype", scale = FALSE
+) +
+  scale_y_discrete(limits = rev(lymph_types), drop = FALSE) +
+  RotatedAxis() +
+  labs(title = "Leigh Lymphocytes", x = NULL, y = NULL)
+
+p2 <- Seurat::DotPlot(
+  Li_lymph, features = lymph_marker_panel, assay = "RNA",
+  group.by = "predicted.celltype", scale = FALSE
+) +
+  scale_y_discrete(limits = rev(lymph_types), drop = FALSE) +
+  RotatedAxis() +
+  labs(title = "Li Lymphocytes", x = NULL, y = NULL)
+
+p3 <- Seurat::DotPlot(
+  Leigh_myeloid, features = myeloid_marker_panel, assay = "RNA",
+  group.by = "annotated_celltype", scale = FALSE
+) +
+  scale_y_discrete(limits = rev(myeloid_types), drop = FALSE) +
+  RotatedAxis() +
+  labs(title = "Leigh myeloid and NK-receptor+ cells", x = NULL, y = NULL)
+
+p4 <- Seurat::DotPlot(
+  Li_myeloid, features = myeloid_marker_panel, assay = "RNA",
+  group.by = "predicted.celltype", scale = FALSE
+) +
+  scale_y_discrete(limits = rev(myeloid_types), drop = FALSE) +
+  RotatedAxis() +
+  labs(title = "Li myeloid and NK-receptor+ cells", x = NULL, y = NULL)
+
+#shared expression scale and combined plot
+expr_limits <- range(
+  p1$data$avg.exp.scaled, p2$data$avg.exp.scaled,
+  p3$data$avg.exp.scaled, p4$data$avg.exp.scaled,
+  finite = TRUE
+)
+
+combined <- patchwork::wrap_plots(p1, p2, p3, p4, ncol = 2, guides = "collect") &
+  scale_colour_gradient(
+    "Average expression",
+    low = "grey90",
+    high = "#114945",
+    limits = expr_limits
+  ) &
+  scale_radius(
+    "Cells expressing (%)",
+    limits = c(0, 100),
+    range = c(0, 6)
+  ) &
+  theme(legend.position = "bottom")
+
+combined
+```
+
+```{r}
+ggsave(
+  filename = "Figures/Supplmental_Figure3C.pdf",
+  plot = combined,
+  device = grDevices::pdf,
+  width = 24, height = 8, units = "in",
+  useDingbats = FALSE,
+  bg = "white"
+)
+```
+
+So based on these graphs Id say Li does not have 1) perforin+ cytotoxic cells, 2) Plasma cells, 3) hsp70+ t cells (since these have some hsp70 expression but lack T cell markers). The rest or the clusers look like the label transfer worked and signature marker genes are reasonable.
+
+```{r}
+leigh_timepoint_order <- c("limb", "dpa3", "dpa14", "dpa23")
+
+li_timepoint_order <- c(
+  "0dpa", "hpa3", "hpa24", "dpa3", "dpa7", "dpa14", "dpa22", "dpa33")
+
+leigh_cells <- Leigh_immune[[]] %>%
+  dplyr::transmute(
+    dataset = "Leigh",
+    timepoint = dplyr::recode(
+      as.character(group),
+      "limb" = "Homeostasis",
+      "dpa3" = "Wound healing",
+      "dpa14" = "Early bud",
+      "dpa23" = "Medium bud"
+    ),
+    sample_id = as.character(sample_id),
+    celltype = as.character(annotated_celltype)
+  )
+
+li_cells <- Li_immune[[]] %>%
+  dplyr::transmute(
+    dataset = "Li",
+    timepoint = as.character(timepoint),
+    sample_id = as.character(sample_id),
+    celltype = as.character(predicted.celltype)
+  )
+
+cells <- dplyr::bind_rows(leigh_cells, li_cells) %>%
+  dplyr::mutate(
+    timepoint_index = dplyr::case_when(
+      dataset == "Leigh" ~ match(timepoint, leigh_timepoint_order),
+      dataset == "Li" ~ match(timepoint, li_timepoint_order),
+      TRUE ~ NA_real_
+    )
+  )
+
+# Confirm each dataset has recognized timepoints before continuing
+cells %>%
+  dplyr::count(dataset, timepoint, timepoint_index)
+leigh_timepoint_order <- c(
+  "Homeostasis", "Wound healing", "Early bud", "Medium bud")
+
+
+# Reuse the named colors from the UMAPs
+celltype_order <- names(cols)
+bar_colors <- cols[celltype_order]
+
+cell_counts <- cells %>%
+  dplyr::filter(
+    !is.na(timepoint_index),
+    !is.na(celltype),
+    celltype %in% celltype_order
+  ) %>%
+  dplyr::count(dataset, timepoint, sample_id, celltype, name = "n")
+
+# Rank observed timepoints separately within each dataset
+timepoint_groups <- cells %>%
+  dplyr::filter(!is.na(timepoint_index)) %>%
+  dplyr::distinct(dataset, timepoint, timepoint_index) %>%
+  dplyr::arrange(dataset, timepoint_index) %>%
+  dplyr::group_by(dataset) %>%
+  dplyr::mutate(group_index = dplyr::row_number()) %>%
+  dplyr::ungroup()
+
+sample_positions <- cells %>%
+  dplyr::filter(!is.na(timepoint_index)) %>%
+  dplyr::distinct(dataset, timepoint, timepoint_index, sample_id) %>%
+  dplyr::inner_join(
+    timepoint_groups,
+    by = c("dataset", "timepoint", "timepoint_index")
+  ) %>%
+  dplyr::arrange(dataset, group_index, sample_id) %>%
+  dplyr::group_by(dataset, group_index, timepoint) %>%
+  dplyr::mutate(replicate_index = dplyr::row_number()) %>%
+  dplyr::ungroup()
+
+dataset_widths <- sample_positions %>%
+  dplyr::group_by(dataset) %>%
+  dplyr::summarise(
+    group_width = max(replicate_index, na.rm = TRUE) + 1,
+    .groups = "drop"
+  )
+
+sample_positions <- sample_positions %>%
+  dplyr::left_join(dataset_widths, by = "dataset") %>%
+  dplyr::mutate(
+    x = (group_index - 1) * group_width + replicate_index
+  )
+
+group_labels <- sample_positions %>%
+  dplyr::group_by(dataset, group_index, timepoint) %>%
+  dplyr::summarise(x = mean(range(x)), .groups = "drop")
+
+# Add zero-count rows for cell types absent from a replicate
+plot_df <- tidyr::crossing(
+  sample_positions,
+  celltype = celltype_order
+) %>%
+  dplyr::left_join(
+    cell_counts,
+    by = c("dataset", "timepoint", "sample_id", "celltype")
+  ) %>%
+  dplyr::mutate(
+    n = tidyr::replace_na(n, 0L),
+    celltype = factor(celltype, levels = celltype_order)
+  )
+
+plot_dataset <- function(id) {
+  samples <- dplyr::filter(sample_positions, dataset == id)
+  ticks <- dplyr::filter(group_labels, dataset == id)
+
+  ggplot2::ggplot(
+    dplyr::filter(plot_df, dataset == id),
+    ggplot2::aes(x = x, y = n, fill = celltype)
+  ) +
+    ggplot2::geom_col(width = 0.85) +
+    ggplot2::geom_hline(
+      yintercept = 100, linetype = "dotted", linewidth = 0.7
+    ) +
+    ggplot2::scale_x_continuous(
+      breaks = ticks$x,
+      labels = ticks$timepoint,
+      limits = range(samples$x) + c(-0.5, 0.5)
+    ) +
+    ggplot2::scale_fill_manual(
+      values = bar_colors,
+      limits = celltype_order,
+      breaks = celltype_order,
+      drop = FALSE
+    ) +
+    ggplot2::labs(
+      title = id,
+      x = "Timepoint",
+      y = "Immune cells recovered per replicate",
+      fill = "Immune cell type"
+    ) +
+    ggplot2::theme_classic(base_size = 13) +
+    ggplot2::theme(
+      axis.text.x = ggplot2::element_text(angle = 45, hjust = 1)
+    )
+}
+
+sample_totals <- plot_df %>%
+  dplyr::group_by(dataset, x) %>%
+  dplyr::summarise(total = sum(n), .groups = "drop")
+
+quantity <- patchwork::wrap_plots(
+  plot_dataset("Leigh"),
+  plot_dataset("Li"),
+  nrow = 1,
+  guides = "collect"
+) &
+  ggplot2::coord_cartesian(
+    ylim = c(0, max(100, sample_totals$total, na.rm = TRUE))
+  ) &
+  ggplot2::theme(legend.position = "bottom")
+
+quantity
+```
+
+```{r}
+ggsave(
+  filename = "Figures/SupplmenetalFigure3D.pdf",
+  plot = quantity,
+  device = grDevices::pdf,
+  width = 16, height = 8, units = "in",
+  useDingbats = FALSE,
+  bg = "white"
+)
+```
+
+export Li et al with our annotations
+
+```{r}
+Li_immune_cell_annotations <- data.frame(
+  cell_barcode = rownames(Li_immune@meta.data),
+  cell_annotation = as.character(Li_immune$predicted.celltype),
+  stringsAsFactors = FALSE
+)
+
+write.table(
+  Li_immune_cell_annotations,
+  file = "results/Li_immune_cell_annotations.predicted.from.Leigh.tsv",
+  sep = "\t",
+  quote = FALSE,
+  row.names = FALSE,
+  na = ""
+)
+```

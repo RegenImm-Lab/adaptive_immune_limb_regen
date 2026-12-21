@@ -4,7 +4,7 @@ library(dplyr)
 library(tidyr)
 
 #make "GID","GO","EVIDENCE"
-eggnog_mapping <- read.delim("/Users/nickleigh/Library/CloudStorage/OneDrive-LundUniversity/Dokument/Data/2025/axolotl/axolotl_eggnog_union_per_gene.tsv", header = T)
+eggnog_mapping <- read.delim("resources//axolotl_eggnog_union_per_gene.tsv", header = T)
 
 nGO <- eggnog_mapping %>%
   filter(!is.na(GOs_union)) %>%
@@ -25,7 +25,7 @@ nGO <- nGO %>%
 
 
 #make "GID","SYMBOL","GENENAME"
-gff <- read.delim("/Users/nickleigh/Desktop/GCF_040938575.1_UKY_AmexF1_1_genomic.gff",
+gff <- read.delim("GCF_040938575.1_UKY_AmexF1_1_genomic.gff",
                   comment.char = "#",
                   header = FALSE,
                   sep = "\t",
@@ -73,9 +73,9 @@ nChr <- nChr %>%
 
 makeOrgPackage(gene_info=nSym, chromosome=nChr, go=nGO,
                version="0.1",
-               maintainer="Nick Leigh <nicholas.leigh@med.lu.se>",
-               author="Nick Leigh <nicholas.leigh@med.lu.se>",
-               outputDir = "/Users/nickleigh/Library/CloudStorage/OneDrive-LundUniversity/Dokument/Data/2024/Genome/axolotl",
+               maintainer="add your name if making new",
+               author="add your email if making new",
+               outputDir = "/make/your/own",
                tax_id="8296",
                genus="Ambystoma",
                species="mexicanum",

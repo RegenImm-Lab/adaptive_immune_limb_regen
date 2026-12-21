@@ -13,6 +13,6 @@ This directory contains scripts for processing the data from Leigh et al. 2018.
 05) same as 03 but for 14dpa and some of the 23dpa samples
 06) Script for functional annotation of axolotl proteome using eggnog
 07) Conslidating eggnog output so each gene contains info from all of it's respective isoforms
-08) Creating an org.db for axolotl. This org.db is also provided in the container. 
+08) Creating an org.db for axolotl. This org.db is also provided in the container (in the cellar). 
 
 	 

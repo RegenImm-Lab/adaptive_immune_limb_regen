@@ -1,9 +1,4 @@
-# Load  packages
-if(!requireNamespace("httr")) install.packages("httr")
-if(!requireNamespace("jsonlite")) install.packages("jsonlite")
-if(!requireNamespace("ggplot2")) install.packages("ggplot2")
-if(!requireNamespace("dplyr")) install.packages("dplyr")
-
+#load  packages
 library(httr)
 library(jsonlite)
 library(ggplot2)

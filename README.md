@@ -38,3 +38,6 @@ Within each subdirectory of the Li et al. directory you will find:
 ## 2. Analyze
 1. In the 'code' folder above there is a Quarto markdown (Figure_1_paper_markdown.qmd) with all code to reproduce the Figure 1 and Supplemental Figure 1 and 2 in the mansucript. This takes the outputs generated from the steps above, performs clustering, cell annotation, differential expression, and gene ontology analysis.
 2. Code to produce the remaining figures is provided, with raw data embedded in the code. It is labled as FigureX_graphName
+=======
+1. In the 'code' folder above there are Quarto markdowns for each dataset in respective folders Leigh_et_al and Li_et_al. These markdowns will reproduce the Figure 1 and Supplemental Figure 1 and 2 in the mansucript. This takes the outputs generated from the steps above, performs clustering, cell annotation, differential expression, and gene ontology analysis. The comparison of the two datasets is found in the Li_et_al directory. If you want to rerun everything the Leigh_et_al should be run first. The code is organized by number so you should run 01, 02, 03, etc. 
+2. Code to produce the remaining figures is provided, with raw data embedded in the code or in the data directory (e.g., for the spinal cord scoring. It is labled as FigureX_graphName

@@ -270,10 +270,7 @@ immune_filtered$sample_id <- factor(
 cells_t <- WhichCells(immune_filtered, idents = "T cells")
 
 #downregulated first, upregulated second
-#class II histocompatibility antigen%2C M beta 1 chain = LOC138522041
-#ETS1 Th1 https://pmc.ncbi.nlm.nih.gov/articles/PMC2213045/
-#STAT4 th1 https://pmc.ncbi.nlm.nih.gov/articles/PMC2768040/
-#IFNGR1 th1
+
 t_cell_genes <- c('GZMA', 'STAT4', 'ETS1','IFNGR1', 'CEBPD','IRF1' ,'LOC138522041', 'LGALS8')
 
 
@@ -560,6 +557,6 @@ GO_plot
 ```
 
 ```{r}
-# Save to PDF with same size
+# save figure
 ggsave("Figures/Figure1G.pdf", plot = GO_plot, width = 12, height = 6, units = "in") 
 ```

@@ -346,3 +346,28 @@ ggsave("Figures/SupplmentalFigure2.pdf", plot = dynamics, width = 15, height =10
 ```{r}
 saveRDS(immune_filtered, 'results/immune_filtered.rds')
 ```
+
+```{r}
+#export the final, manually reviewed immune labels for future use
+md <- immune_filtered@meta.data
+
+# Create a minimal cell annotation table
+cell_annotations <- data.frame(
+  cell_barcode = rownames(md),
+  sample_id = as.character(md$sample_id),
+  orig.ident = as.character(md$orig.ident),
+  group = as.character(md$group),
+  cell_type = as.character(md$annotated_celltype)
+)
+
+# Check that every cell barcode is unique
+stopifnot(!anyDuplicated(cell_annotations$cell_barcode))
+
+con <- gzfile("reproducibility/Leigh_immune_cell_annotations.csv.gz", "wt")
+
+write.csv(
+  cell_annotations,
+  con,
+  row.names = FALSE
+)
+```

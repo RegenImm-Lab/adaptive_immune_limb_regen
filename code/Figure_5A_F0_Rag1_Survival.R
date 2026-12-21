@@ -1,8 +1,8 @@
-# ---  Load required packages ---
+#load packages
 library(survival)
 library(survminer)
 
-# --- Read your data ---
+# add data
 F0_survival <- read.table(header = FALSE, text = "
 474 0 Rag1-High
 474 0 Rag1-High

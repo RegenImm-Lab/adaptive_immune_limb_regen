@@ -1,15 +1,20 @@
 ---
-title: "spinal_cord_scoring"
+title: "Figure6D_spinal_cord_scoring"
+author: "Nick Leigh"
 format: html
 editor: visual
 ---
 
 ## spinal cord scoring
 
+```{r}
+library(dplyr)
+library(ggplot2)
+```
+
 load dataset
 
 ```{r}
-setwd("~/Desktop/Data/2026/Rag1/")
 spinalcord <- read.csv("data/Spinal_cord_scoring_0-3_scale.csv") %>%
   mutate(Group=factor(Group, levels = c("WT", "HET", "KO"))) %>%
   mutate(Group = recode(Group,
@@ -24,9 +29,6 @@ spinalcord$Group <- factor(spinalcord$Group,
 plot individual animals
 
 ```{r}
-library(dplyr)
-library(ggplot2)
-
 spinalcord <- tidyr::drop_na(spinalcord)
 
 my_colors <- c(
@@ -64,7 +66,7 @@ p1
 
 ```{r}
 ggsave(
-  filename = file.path("Figures", "locomotor_scores.pdf"),
+  filename = file.path("Figures", "Figure6D.pdf"),
   plot = p1,
   width = 12,
   height = 4,

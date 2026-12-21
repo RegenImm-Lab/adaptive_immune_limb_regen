@@ -184,7 +184,7 @@ This is commented as it will require internet access and each time it provides s
 ```{r}
 
 cytetype_annotations <- read.csv(
-  "results/cytetype_annotations_24412c7e-7bbb-4ad5-bce9-d2182367a4d0.csv",
+  "reproducibility/cytetype_annotations_24412c7e-7bbb-4ad5-bce9-d2182367a4d0.csv",
   stringsAsFactors = FALSE
 )
 
