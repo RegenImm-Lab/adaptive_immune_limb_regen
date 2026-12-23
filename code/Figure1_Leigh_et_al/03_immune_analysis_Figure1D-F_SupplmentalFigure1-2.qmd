@@ -99,43 +99,41 @@ annotated.immune.markers <- immune.markers %>%
 #        CyteTypeR(
 #          obj = immune,
 #          prepped_data = prepped_data_immune,
-#          study_context = "subsetted immune cells from axolotl limb regeneration time #course, all primary cells, use gene_annotation column of metadata when only LOC ID is #presentin the gene column",
+#          study_context = "subsetted immune cells from axolotl limb regeneration time #course, #all primary cells, use gene_annotation column of metadata when only LOC ID is #presentin the #gene column",
 #          metadata = metadata
 #        )
 #      )
 #    )
 #  )
 #)
-#
-#
+
+
 ```
 
 ```{r}
 #cyte reviewed manual annotations
 
 celltype_map <- c(
-  "0"  = "LECT2+ myeloid cells",
-  "1"  = "T cells",
-  "2"  = "GPNMB+ macrophages",
-  "3"  = "TNFRSF6B+ macrophages",
-  "4"  = "Complement high macrophages",
-  "5"  = "Ferritin-high cells",
-  "6"  = "Basal keratinocytes",
-  "7"  = "B cells",
-  "8"  = "LINX1-like+ myeloid cells",
-  "9"  = "Erythroid precursor-like cells",
-  "10" = "Neutrophil-like granulocytes",
-  "11" = "Naive T cells",
-  "12" = "NK-like cytotoxic lymphocytes",
-  "13" = "Plasma cells",
-  "14" = "Cycling cytotoxic T cells",
-  "15" = "FLT3+ IL12B+ NK receptor+ cells",
-  "16" = "Mast cells",
-  "17" = "Inflammatory myeloid cells",
-  "18" = "Osteoclasts",
-  "19" = "HSP70+ T cells",
-  "20" = "Fibroblasts",
-  "21" = "PRG3+ perforin-like+ cytotoxic cells"
+  "0"  = "LECT2+ myeloid cells",                    
+  "1"  = "T cells",                                 
+  "2"  = "GPNMB+ macrophages",                      
+  "3"  = "Basal keratinocytes",                     
+  "4"  = "TNFRSF6B+ macrophages",                   
+  "5"  = "Complement high macrophages",             
+  "6"  = "Fibroblasts",                             
+  "7"  = "B cells",              
+  "8"  = "LINX1-like+ myeloid cells",               
+  "9"  = "Erythroid precursor-like cells",          
+  "10" = "Neutrophil-like granulocytes",            
+  "11" = "Naive T cells",                           
+  "12" = "NK-like cytotoxic lymphocytes",           
+  "13" = "Plasma cells",                            
+  "14" = "Cycling cytotoxic T cells",               
+  "15" = "FLT3+ IL12B+ NK receptor+ cells",         
+  "16" = "Mast cells",                              
+  "17" = "Osteoclasts",                             
+  "18" = "HSP70+ T cells",                          
+  "19" = "PRG3+ perforin-like+ cytotoxic cells"     
 )
 
 immune <- RenameIdents(immune, celltype_map)
@@ -301,7 +299,7 @@ sumdf_cluster <- cluster_counts %>%
 dynamics <- ggplot() +
   # replicate-level points (match your original behavior)
   geom_point(
-    data = cluster_counts,
+    data = cluster_counts,w
     aes(x = .data[[time_col]], y = pct_cluster, color = .data[[annot_col]]),
     position = position_jitter(width = 0.18, height = 0),
     alpha = 0.7, size = 3
