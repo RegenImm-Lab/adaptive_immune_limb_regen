@@ -141,7 +141,7 @@ immune <- RenameIdents(immune, celltype_map)
 
 #Ferritin-high cells, Basal keratinocytes, Fibroblasts, and Erythroid precursor-like cells will be removed since they are non-immune
 
-immune_filtered <- subset(immune, idents = c('Ferritin-high cells', 'Basal keratinocytes', 'Fibroblasts', 'Erythroid precursor-like cells'), invert = TRUE)
+immune_filtered <- subset(immune, idents = c('Basal keratinocytes', 'Fibroblasts', 'Erythroid precursor-like cells'), invert = TRUE)
 dim(immune)
 dim(immune_filtered)
 ```
