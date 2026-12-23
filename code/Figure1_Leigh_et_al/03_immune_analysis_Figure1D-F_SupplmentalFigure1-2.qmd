@@ -299,7 +299,7 @@ sumdf_cluster <- cluster_counts %>%
 dynamics <- ggplot() +
   # replicate-level points (match your original behavior)
   geom_point(
-    data = cluster_counts,w
+    data = cluster_counts,
     aes(x = .data[[time_col]], y = pct_cluster, color = .data[[annot_col]]),
     position = position_jitter(width = 0.18, height = 0),
     alpha = 0.7, size = 3
