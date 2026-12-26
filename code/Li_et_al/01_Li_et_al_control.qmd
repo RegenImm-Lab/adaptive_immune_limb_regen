@@ -126,7 +126,7 @@ DimPlot(control, reduction = "umap", label = T)
 
 ```{r}
 control.markers <- FindAllMarkers(control)
-write.table(control.markers, '20261104.control.markers', sep = '\t', quote = F)
+write.table(control.markers, 'results/control.Li.markers', sep = '\t', quote = F)
 
 ```
 
