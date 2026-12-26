@@ -126,7 +126,7 @@ DimPlot(control, reduction = "umap", label = T)
 
 ```{r}
 control.markers <- FindAllMarkers(control)
-write.table(control.markers, 'results/control.Li.markers', sep = '\t', quote = F)
+#write.table(control.markers, 'results/control.Li.markers', sep = '\t', quote = F)
 
 ```
 
@@ -202,7 +202,7 @@ DimPlot(immune, reduction = 'umap', group.by = 'soup_status')
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
-write.table(immune.markers, '20261111.immune.markers', sep = '\t', quote = F)
+#write.table(immune.markers, '20261111.immune.markers', sep = '\t', quote = F)
 ```
 
 ```{r}
@@ -331,7 +331,7 @@ DimPlot(immune_singlets, reduction = 'umap', group.by = 'soup_status')
 
 ```{r}
 singlets.immune.markers <- FindAllMarkers(immune_singlets)
-write.table(singlets.immune.markers, '20261111.control.singlet.immune.markers', sep = '\t', quote = F)
+#write.table(singlets.immune.markers, '20261111.control.singlet.immune.markers', sep = '\t', quote = F)
 VlnPlot(immune_singlets, 'PTPRC')
 VlnPlot(immune_singlets, 'CSF1R')
 VlnPlot(immune_singlets, 'MARCO')
@@ -346,20 +346,19 @@ VlnPlot(immune_singlets, 'IFNGR1')
 
 ```{r}
 
+#quick labels assigned by chatgpt, not verified just using for general understanding of composition
 celltype_labels <- c(
   "0" = "Macrophage-like",
   "1" = "Macrophages - CTSL/LGMN+",
-  "2" = "Cycling myeloid-like - mixed signature",
-  "3" = "Macrophage-like - ribosomal-high",
+  "2" = "Cycling immune cells - mixed T/myeloid signature",
+  "3" = "Cycling/ribosomal-high immune cells",
   "4" = "Myeloid - CSF3R/FLT3+"
 )
 
 # Reset to numeric clusters and apply the corrected mapping
 Idents(immune_singlets) <- "seurat_clusters"
-all_singlets <- RenameIdents(immune_singlets, celltype_labels)
-
-# Save annotations in metadata
-immune_singlets$predicted_celltype <- Idents(immune_singlets)
+immune_singlets <- RenameIdents(immune_singlets, celltype_labels)
+immune_singlets$predicted_celltype <- as.character(Idents(immune_singlets))
 ```
 
 ```{r}
@@ -469,7 +468,7 @@ all_singlets <- ScaleData(all_singlets)
 
 all_singlets <- RunPCA(all_singlets, features = VariableFeatures(object = all_singlets))
 
-#paper used elbow so we will see that too
+# used elbow so we will see that too
 ElbowPlot(all_singlets, ndims = 50)
 ```
 
@@ -526,12 +525,13 @@ ggplot2::ggplot(df, ggplot2::aes(Donor, Cluster, fill = Freq)) +
 
 ```{r}
 all.singlets.markers <- FindAllMarkers(all_singlets)
-write.table(all.singlets.markers, '20261104.0dpa.markers', sep = '\t', quote = F)
+#write.table(all.singlets.markers, '20261104.0dpa.markers', sep = '\t', quote = F)
 
 ```
 
 ```{r}
 
+#quick labels assigned by chatgpt, not verified just using for general understanding of composition
 
 celltype_labels <- c(
   "0"  = "Epidermis - ZNF750/NOTCH1+",

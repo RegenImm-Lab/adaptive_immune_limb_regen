@@ -125,6 +125,7 @@ DimPlot(trauma, reduction = "umap", label = T)
 
 ```{r}
 trauma.markers <- FindAllMarkers(trauma)
+write.table(trauma.markers, 'results/trauma.markers1.txt')
 ```
 
 ```{r}
@@ -199,6 +200,7 @@ DimPlot(immune, reduction = 'umap', group.by = 'soup_status')
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
+write.table(immune, 'results/trauma.immune.markers1.txt')
 ```
 
 ```{r}
@@ -327,7 +329,7 @@ DimPlot(immune_singlets, reduction = 'umap', group.by = 'soup_status')
 
 ```{r}
 singlets.immune.markers <- FindAllMarkers(immune_singlets)
-write.table(singlets.immune.markers, '20261111.singlet.immune.markers', sep = '\t', quote = F)
+write.table(singlets.immune.markers, 'trauma.singlet.immune.markers1.txt', sep = '\t', quote = F)
 VlnPlot(immune_singlets, 'PTPRC')
 VlnPlot(immune_singlets, 'CSF1R')
 VlnPlot(immune_singlets, 'MARCO')
@@ -521,6 +523,7 @@ ggplot2::ggplot(df, ggplot2::aes(Donor, Cluster, fill = Freq)) +
 
 ```{r}
 all.singlets.markers <- FindAllMarkers(all_singlets)
+write.table(all.singlets.markers, 'results/trauma.all.singlets.markers.txt')
 ```
 
 ```{r}
