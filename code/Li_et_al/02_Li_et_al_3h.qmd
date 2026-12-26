@@ -200,7 +200,7 @@ DimPlot(immune, reduction = 'umap', group.by = 'soup_status')
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
-write.table(immune, 'results/trauma.immune.markers1.txt')
+write.table(immune.markers, 'results/trauma.immune.markers1.txt')
 ```
 
 ```{r}
