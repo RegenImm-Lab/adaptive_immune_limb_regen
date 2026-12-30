@@ -125,6 +125,7 @@ DimPlot(wound_healing, reduction = "umap", label = T)
 
 ```{r}
 wound_healing.markers <- FindAllMarkers(wound_healing)
+write.table('01_wound.healing.all.cells.markers.txt')
 ```
 
 ```{r}
@@ -205,6 +206,7 @@ table(immune$seurat_clusters, immune$soup_status)
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
+write.table('02_wound.healing.immune.markers.txt')
 ```
 
 ```{r}
@@ -344,6 +346,7 @@ VlnPlot(immune_singlets, 'ZAP70')
 VlnPlot(immune_singlets, 'STAT4')
 VlnPlot(immune_singlets, 'STAT3')
 VlnPlot(immune_singlets, 'IFNGR1')
+write.table(singlets.immune.markers, '03_wound_healing.singlets.immune.markers.txt')
 ```
 
 ```{r}
@@ -534,6 +537,7 @@ ggplot2::ggplot(df, ggplot2::aes(Donor, Cluster, fill = Freq)) +
 
 ```{r}
 all.singlets.markers <- FindAllMarkers(all_singlets)
+write.table(all.singlets.markers, '04_wound_healing_all.singlets.markers.txt')
 ```
 
 ```{r}
