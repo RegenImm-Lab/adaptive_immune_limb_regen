@@ -353,18 +353,17 @@ Idents(immune_singlets) <- "seurat_clusters"
 
 
 celltype_labels <- c(
-  "0"  = "Macrophages - MARCO+",
-  "1"  = "Neutrophils - ARG1+",
-  "2"  = "Macrophages - MMP19+",
-  "3"  = "Osteoclasts - NFATC1-high",
-  "4"  = "Osteoclasts - DCSTAMP-high",
-  "5"  = "Inflammatory neutrophils",
-  "6"  = "Unresolved immune cells",
-  "7"  = "Cycling macrophages",
-  "8"  = "Erythrocytes",
-  "9"  = "Connective tissue / blastema",
-  "10" = "T cells",
-  "11" = "Thrombocytes"
+  "0" = "Macrophages - GAS6/AXL+",
+  "1" = "Osteoclast-like - provisional",
+  "2" = "Neutrophils - CSF3+",
+  "3" = "Myeloid-like - TLR2+",
+  "4" = "Osteoclast-like - provisional",
+  "5" = "KIT/CD79B+ - provisional",
+  "6" = "Neutrophil-like - provisional",
+  "7" = "Cycling cells",
+  "8" = "Erythrocytes",
+  "9" = "T cells - CD8B/THEMIS+",
+  "10" = "Vascular-associated/mixed"
 )
 
 immune_singlets <- RenameIdents(
