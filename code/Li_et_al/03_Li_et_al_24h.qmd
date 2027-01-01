@@ -369,8 +369,14 @@ celltype_labels <- c(
 
 
 # rename identities and save annotations in metadata
-immune <- RenameIdents(immune, celltype_labels)
-immune$predicted_celltype <- Idents(immune)
+Idents(immune_singlets) <- "seurat_clusters"
+
+immune_singlets <- RenameIdents(
+  immune_singlets,
+  celltype_labels
+)
+
+immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 ```{r}

@@ -15,7 +15,6 @@ GCF_040938575.1_UKY_AmexF1_1_genomic.gff
 **/*.quarto_ipynb
 # Singularity/Apptainer images
 *.sif
-
 # Locally installed packages
 local-packages/
 
