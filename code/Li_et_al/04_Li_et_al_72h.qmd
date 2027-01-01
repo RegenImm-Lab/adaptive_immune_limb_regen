@@ -123,6 +123,7 @@ DimPlot(early_bud, reduction = "umap", label = T)
 
 ```{r}
 early_bud.markers <- FindAllMarkers(early_bud)
+write.table(early_bud.markers, '01_early_bud.all.markers.txt')
 ```
 
 ```{r}
@@ -207,6 +208,7 @@ table(immune$seurat_clusters, immune$soup_status)
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
+write.table(immune.markers, '02_earlybud.immune.cells.markers.txt')
 ```
 
 ```{r}
@@ -355,6 +357,7 @@ VlnPlot(immune_singlets, 'ZAP70')
 VlnPlot(immune_singlets, 'STAT4')
 VlnPlot(immune_singlets, 'STAT3')
 VlnPlot(immune_singlets, 'IFNGR1')
+write.table(singlets.immune.markers, '03_earlybud.singlets.immune.markers.txt')
 ```
 
 ```{r}
@@ -375,7 +378,13 @@ celltype_labels <- c(
 
 
 # rename identities and save annotations in metadata
-immune_singlets <- RenameIdents(immune_singlets, celltype_labels)
+Idents(immune_singlets) <- "seurat_clusters"
+
+immune_singlets <- RenameIdents(
+  immune_singlets,
+  celltype_labels
+)
+
 immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
@@ -539,6 +548,7 @@ ggplot2::ggplot(df, ggplot2::aes(Donor, Cluster, fill = Freq)) +
 
 ```{r}
 all.singlets.markers <- FindAllMarkers(all_singlets)
+write.table(all.singlets.markers, '04_earlybud_all.singlets.markers.txt')
 ```
 
 ```{r}
