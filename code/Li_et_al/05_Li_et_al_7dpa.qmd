@@ -1,5 +1,5 @@
 ---
-title: "20261111_Li_et_al_7dpa_NCBI"
+title: "Li_et_al_7dpa_NCBI"
 author: "Nick Leigh"
 format: html
 editor: visual
@@ -124,6 +124,11 @@ DimPlot(dpa7, reduction = "umap", label = T)
 
 ```{r}
 dpa7.markers <- FindAllMarkers(dpa7)
+
+write.table(
+  dpa7.markers,
+  "01_dpa7.all.cells.markers.txt"
+)
 ```
 
 ```{r}
@@ -140,25 +145,14 @@ table(
 )
 ```
 
-so singlets from the immune population are here, so in affect there are 3 biological replicates in the immune cells for this time point
-
-```         
-      0   1   2   3   4
-  0  254 518 104  71 106
-  6  110 189 105  25  57
-  7  141 191  37  47  38
-  16  10  39  12   4   9
-```
-
 just confirm this is the only immune population
 
 ```{r}
 VlnPlot(dpa7, 'PTPRC')
 ```
 
-Yes, cluster c('0', '6', '7', '16') obviously immune cells and rest are negative. We can pull those out and subcluster to see if there are any obvious subsets.
-
 ```{r}
+Idents(dpa7) <- "seurat_clusters"
 immune <- subset(dpa7, idents = c('0', '6', '7', '16'))
 dim(immune)
 ```
@@ -199,6 +193,11 @@ DimPlot(immune, reduction = 'umap', group.by = 'soup_status')
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
+
+write.table(
+  immune.markers,
+  "02_dpa7.immune.cells.markers.txt"
+)
 ```
 
 ```{r}
@@ -210,8 +209,6 @@ VlnPlot(immune, 'LCK')
 VlnPlot(immune, 'APOE')
 VlnPlot(immune, 'CD79B')
 ```
-
-lets remove doublets and rerun...seems cluster 8 and 9 are funky
 
 Let's try and fish out all doublets
 
@@ -235,6 +232,7 @@ doublets <- scDblFinder::recoverDoublets(
 )
 
 # Add results to Seurat
+stopifnot(identical(colnames(sce), colnames(immune)))
 immune$predicted <- doublets$predicted
 ```
 
@@ -338,10 +336,16 @@ VlnPlot(immune_singlets, 'ZAP70')
 VlnPlot(immune_singlets, 'STAT4')
 VlnPlot(immune_singlets, 'STAT3')
 VlnPlot(immune_singlets, 'IFNGR1')
+
+write.table(
+  singlets.immune.markers,
+  "03_dpa7.singlets.immune.markers.txt"
+)
 ```
 
 ```{r}
-Idents(immune) <- "seurat_clusters"
+Idents(immune_singlets) <- "seurat_clusters"
+
 
 celltype_labels <- c(
   "0"  = "Macrophages - MARCO+",
@@ -358,9 +362,12 @@ celltype_labels <- c(
   "11" = "Thrombocytes"
 )
 
-# Rename identities and retain annotations in metadata
-immune <- RenameIdents(immune, celltype_labels)
-immune$predicted_celltype <- Idents(immune)
+immune_singlets <- RenameIdents(
+  immune_singlets,
+  celltype_labels
+)
+
+immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
@@ -385,6 +392,7 @@ doublets.dpa7 <- scDblFinder::recoverDoublets(
 )
 
 # add results to Seurat
+stopifnot(identical(colnames(sce.dpa7), colnames(dpa7)))
 dpa7$predicted <- doublets.dpa7$predicted
 ```
 
@@ -523,6 +531,11 @@ ggplot2::ggplot(df, ggplot2::aes(Donor, Cluster, fill = Freq)) +
 
 ```{r}
 all.singlets.markers <- FindAllMarkers(all_singlets)
+
+write.table(
+  all.singlets.markers,
+  "04_dpa7_all.singlets.markers.txt"
+)
 ```
 
 ```{r}

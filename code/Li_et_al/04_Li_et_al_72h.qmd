@@ -144,25 +144,6 @@ table(
 )
 ```
 
-so singlets from the immune population are here
-
-```         
-       0   1   2   3   4
-  0  216   1 239 351   1
-  1  163   1 285 224   0
-  2  397   1  97 124   2
-  12  81   0 118 132   0
-  14  45   8  36  44   6
-  16  35   0  64  67   0
-  19   4   3  13  18   1
-  21  41   1  22  19   0
-  24   4   4   7   2   1
-```
-
-So we see quite a bit of variation here based on biological replicate. As you can see clusters 0, 1, 2, and 12 which are the major myeloid clsuters are only present in 3 of the 5 animals. In general, animals 1 and 4 are basically contributing 0 immune cells.
-
-So the question in whether immune cells from those animals are stuck in other clusters...but probably not given the PTRPC expression
-
 The good news is that there doesnt seem to be any need for batch correction on these samples. Cluster together quite nicely.
 
 ```{r}
@@ -368,15 +349,15 @@ write.table(singlets.immune.markers, '03_earlybud.singlets.immune.markers.txt')
 ```{r}
 
 celltype_labels <- c(
-  "0" = "Macrophages - FABP1/PLBD1+",
-  "1" = "Macrophages - CD5L/SIGLEC1+",
-  "2" = "Epithelial-like - provisional",
-  "3" = "Neutrophil-like - provisional",
-  "4" = "Neutrophils - CXCR6/BRICD5+",
-  "5" = "KIT/HDC+ - cycling-enriched",
-  "6" = "Macrophage-like - HMOX1+",
-  "7" = "Schwann/connective tissue-like",
-  "8" = "Unresolved - nonimmune-like",
+  "0" = "Neutrophil-like - SUCNR1+",
+  "1" = "Macrophages - FABP1/PLBD1+",
+  "2" = "Macrophages - CD5L/SIGLEC1+",
+  "3" = "Unresolved - TMEM108/WNT2B+",
+  "4" = "Inflammatory immune-like - CD40/STING1+",
+  "5" = "HMOX1-high - provisional",
+  "6" = "Cycling B-lineage-like - PAX5/CD79B+",
+  "7" = "Unresolved - BMP6+",
+  "8" = "Schwann/connective tissue-like",
   "9" = "T cells - CD3E/CD8A+",
   "10" = "Erythrocytes"
 )
@@ -387,6 +368,8 @@ immune_singlets <- RenameIdents(
   immune_singlets,
   celltype_labels
 )
+
+immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
