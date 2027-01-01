@@ -153,7 +153,12 @@ VlnPlot(dpa7, 'PTPRC')
 
 ```{r}
 Idents(dpa7) <- "seurat_clusters"
-immune <- subset(dpa7, idents = c('0', '6', '7', '16'))
+
+immune <- subset(
+  dpa7,
+  idents = c("0", "6", "7", "13", "16")
+)
+
 dim(immune)
 ```
 
@@ -539,35 +544,37 @@ write.table(
 ```
 
 ```{r}
-Idents(all_singlets) <- "seurat_clusters"
-
 celltype_labels <- c(
-  "0"  = "Macrophages",
-  "1"  = "Chondrogenic connective tissue",
-  "2"  = "Erythrocytes - C2",
-  "3"  = "Blastemal connective tissue",
-  "4"  = "Erythrocytes - C4",
-  "5"  = "Erythrocytes - C5",
-  "6"  = "Osteoclasts",
-  "7"  = "Neutrophils",
-  "8"  = "POSTN+ fibroblasts",
-  "9"  = "Erythrocytes - C9",
-  "10" = "Differentiated epidermis",
-  "11" = "Basal wound epidermis / AEC-like",
+  "0" = "Macrophages - MARCO/SIGLEC1+",
+  "1" = "Erythrocytes",
+  "2" = "Chondrogenic connective tissue",
+  "3" = "Blastemal connective tissue",
+  "4" = "Osteoclast-like - DCSTAMP+",
+  "5" = "Erythrocytes",
+  "6" = "Neutrophils - CSF3R/ARG1+",
+  "7" = "Chondrocytes - COL2A1+",
+  "8" = "Erythrocytes",
+  "9" = "Differentiated epidermis - UPK+",
+  "10" = "POSTN+ fibroblasts",
+  "11" = "Myeloid cells - TLR2/TLR4+",
   "12" = "Blood vascular endothelium",
-  "13" = "Myeloid - osteoclast-like",
-  "14" = "Myogenic progenitors",
-  "15" = "Chondrocytes",
-  "16" = "Mixed lymphoid / thrombocytes",
-  "17" = "Lymphatic endothelium-like",
-  "18" = "Schwann cells", 
-  "19" = "Unresolved - C19"
+  "13" = "Myogenic progenitors - PAX7/MYF5+",
+  "14" = "Basal wound epidermis / AEC-like",
+  "15" = "Chondrocytes - MATN1+",
+  "16" = "Mixed lymphoid population",
+  "17" = "Neutrophil-like - TKT-high",
+  "18" = "Lymphatic endothelium-like",
+  "19" = "Vascular smooth muscle/pericyte-like",
+  "20" = "Schwann cells"
 )
 
+Idents(all_singlets) <- "seurat_clusters"
 
+all_singlets <- RenameIdents(
+  all_singlets,
+  celltype_labels
+)
 
-# rename identities and save the labels
-all_singlets <- RenameIdents(all_singlets, celltype_labels)
 all_singlets$predicted_celltype <- Idents(all_singlets)
 
 ```
