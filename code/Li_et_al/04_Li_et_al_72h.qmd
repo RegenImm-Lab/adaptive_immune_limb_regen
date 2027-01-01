@@ -170,7 +170,7 @@ Idents(early_bud) <- "seurat_clusters"
 
 immune <- subset(
   early_bud,
-  idents = c("0", "1", "3", '13', "14")
+  idents = c("0", "1", "3", '13', "14", '15')
 )
 
 dim(immune)
@@ -368,29 +368,25 @@ write.table(singlets.immune.markers, '03_earlybud.singlets.immune.markers.txt')
 ```{r}
 
 celltype_labels <- c(
-  "0"  = "Macrophages - FABP1/PLBD1+",
-  "1"  = "Neutrophils - IL1R2/CSF3R+",
-  "2"  = "Macrophages - TLR2/MMP19+",
-  "3"  = "Macrophages - CD5L/MERTK+",
-  "4"  = "Neutrophils - ARG1/MMP25+",
-  "5"  = "Macrophages - HMOX1-high",
-  "6"  = "Macrophages - cycling-enriched",
-  "7"  = "Macrophages - CMKLR1/HPGD+",
-  "8"  = "Osteoclasts",
-  "9"  = "T cells",
-  "10" = "Mixed/unresolved - erythroid signature"
+  "0" = "Macrophages - FABP1/PLBD1+",
+  "1" = "Macrophages - CD5L/SIGLEC1+",
+  "2" = "Epithelial-like - provisional",
+  "3" = "Neutrophil-like - provisional",
+  "4" = "Neutrophils - CXCR6/BRICD5+",
+  "5" = "KIT/HDC+ - cycling-enriched",
+  "6" = "Macrophage-like - HMOX1+",
+  "7" = "Schwann/connective tissue-like",
+  "8" = "Unresolved - nonimmune-like",
+  "9" = "T cells - CD3E/CD8A+",
+  "10" = "Erythrocytes"
 )
 
-
-# rename identities and save annotations in metadata
 Idents(immune_singlets) <- "seurat_clusters"
 
 immune_singlets <- RenameIdents(
   immune_singlets,
   celltype_labels
 )
-
-immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
