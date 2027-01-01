@@ -340,16 +340,20 @@ write_tsv(
 ```
 
 ```{r}
-#Idents(immune) <- "seurat_clusters"
-#
-#celltype_labels <- c(
-#  "0" = "Macrophages",
-#  "1" = "Neutrophils"
-#)
-#
-## rename identities and save annotations in metadata
-#immune <- RenameIdents(immune, celltype_labels)
-#immune$predicted_celltype <- Idents(immune)
+Idents(immune_singlets) <- "seurat_clusters"
+
+celltype_labels <- c(
+  "0" = "Macrophages",
+  "1" = "Neutrophils"
+)
+
+# rename identities and save annotations in metadata
+immune_singlets <- RenameIdents(
+  immune_singlets,
+  celltype_labels
+)
+
+immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
@@ -520,23 +524,25 @@ write_tsv(
 
 ```{r}
 
+Idents(all_singlets) <- "seurat_clusters"
+
 celltype_labels <- c(
   "0" = "Cycling epidermis",
   "1" = "Epidermis - CLDN3+",
-  "2" = "Differentiated epidermis - UPK+",
+  "2" = "Differentiated epidermis - FOXI1+",
   "3" = "Differentiated epidermis - TGM1/CDSN+",
   "4" = "Basal wound epidermis / AEC-like",
-  "5" = "Chondrogenic connective tissue",
-  "6" = "Macrophages",
-  "7" = "Differentiated epidermis - UPK3A+"
+  "5" = "Differentiated epidermis - TRPV3+",
+  "6" = "Differentiated epidermis - UPK3A+",
+  "7" = "Chondrogenic connective tissue",
+  "8" = "Myeloid cells - mixed"
 )
 
+all_singlets <- RenameIdents(
+  all_singlets,
+  celltype_labels
+)
 
-# Reset to numeric clusters and apply the corrected mapping
-Idents(all_singlets) <- "seurat_clusters"
-all_singlets <- RenameIdents(all_singlets, celltype_labels)
-
-# Save annotations in metadata
 all_singlets$predicted_celltype <- Idents(all_singlets)
 ```
 
