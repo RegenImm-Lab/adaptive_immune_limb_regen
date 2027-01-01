@@ -166,8 +166,13 @@ So the question in whether immune cells from those animals are stuck in other cl
 The good news is that there doesnt seem to be any need for batch correction on these samples. Cluster together quite nicely.
 
 ```{r}
-Idents(early_bud) <- early_bud$seurat_clusters
-immune <- subset(early_bud, idents = c('0', '1', '2', '12', '14', '16', '19', '21', '24'))
+Idents(early_bud) <- "seurat_clusters"
+
+immune <- subset(
+  early_bud,
+  idents = c("0", "1", "3", '13', "14")
+)
+
 dim(immune)
 ```
 
@@ -269,7 +274,7 @@ df <- data.frame(
   UMAP_2 = umap[, 2],
   proportion = doublets$proportion[idx],
   predicted = doublets$predicted[idx],
-  soup_status = early_bud$soup_status[idx]
+  soup_status = immune$soup_status[idx]
 )
 
 p1 <- ggplot(df, aes(UMAP_1, UMAP_2)) +
@@ -325,7 +330,7 @@ plot1 + plot2
 
 immune_singlets <- ScaleData(immune_singlets)
 
-immune_singlets <- RunPCA(immune_singlets, features = VariableFeatures(object = singlets))
+immune_singlets <- RunPCA(immune_singlets, features = VariableFeatures(object = immune_singlets))
 
 #paper used elbow so we will see that too
 ElbowPlot(immune_singlets, ndims = 50)
