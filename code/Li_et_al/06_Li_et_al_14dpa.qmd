@@ -1,5 +1,5 @@
 ---
-title: "20261111_Li_et_al_14dpa_NCBI"
+title: "Li_et_al_14dpa_NCBI"
 author: "Nick Leigh"
 format: html
 editor: visual
@@ -124,7 +124,10 @@ DimPlot(dpa14, reduction = "umap", label = T)
 
 ```{r}
 dpa14.markers <- FindAllMarkers(dpa14)
-
+write_tsv(
+  dpa14.markers,
+  "01_dpa14.all.cells.markers.txt"
+)
 ```
 
 1, 3, 11, and 13 are immune
@@ -160,7 +163,12 @@ VlnPlot(dpa14, 'PTPRC')
 ```
 
 ```{r}
-immune <- subset(dpa14, idents = c('1', '3', '11', '13','16', '18'))
+Idents(dpa14) <- "seurat_clusters"
+
+immune <- subset(
+  dpa14,
+  idents = c("1", "3", "11", "13", "16", "18")
+)
 dim(immune)
 ```
 
@@ -200,6 +208,10 @@ DimPlot(immune, reduction = 'umap', group.by = 'soup_status')
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
+write_tsv(
+  immune.markers,
+  "02_dpa14.immune.cells.markers.txt"
+)
 ```
 
 ```{r}
@@ -234,6 +246,10 @@ doublets <- scDblFinder::recoverDoublets(
     )
   )
 )
+
+stopifnot(identical(colnames(sce), colnames(immune)))
+stopifnot(length(doublets$predicted) == ncol(immune))
+stopifnot(length(doublets$proportion) == ncol(immune))
 
 # Add results to Seurat
 immune$predicted <- doublets$predicted
@@ -339,10 +355,15 @@ VlnPlot(immune_singlets, 'ZAP70')
 VlnPlot(immune_singlets, 'STAT4')
 VlnPlot(immune_singlets, 'STAT3')
 VlnPlot(immune_singlets, 'IFNGR1')
+
+write_tsv(
+  singlets.immune.markers,
+  "03_dpa14.singlets.immune.markers.txt"
+)
 ```
 
 ```{r}
-Idents(immune) <- "seurat_clusters"
+Idents(immune_singlets) <- "seurat_clusters"
 
 celltype_labels <- c(
   "0"  = "Macrophages - HMOX1/GPNMB+",
@@ -359,8 +380,12 @@ celltype_labels <- c(
 )
 
 # rename identities and save annotations in metadata
-immune <- RenameIdents(immune, celltype_labels)
-immune$predicted_celltype <- Idents(immune)
+immune_singlets <- RenameIdents(
+  immune_singlets,
+  celltype_labels
+)
+
+immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
@@ -383,6 +408,10 @@ doublets.dpa14 <- scDblFinder::recoverDoublets(
     )
   )
 )
+
+stopifnot(identical(colnames(sce.dpa14), colnames(dpa14)))
+stopifnot(length(doublets.dpa14$predicted) == ncol(dpa14))
+stopifnot(length(doublets.dpa14$proportion) == ncol(dpa14))
 
 # add results to Seurat
 dpa14$predicted <- doublets.dpa14$predicted
@@ -523,6 +552,10 @@ ggplot2::ggplot(df, ggplot2::aes(Donor, Cluster, fill = Freq)) +
 
 ```{r}
 all.singlets.markers <- FindAllMarkers(all_singlets)
+write_tsv(
+  all.singlets.markers,
+  "04_dpa14_all.singlets.markers.txt"
+)
 ```
 
 ```{r}
