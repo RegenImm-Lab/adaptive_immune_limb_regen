@@ -124,10 +124,11 @@ DimPlot(dpa22, reduction = "umap", label = T)
 
 ```{r}
 dpa22.markers <- FindAllMarkers(dpa22)
-
+write_tsv(
+  dpa22.markers,
+  "01_dpa22.all.cells.markers.txt"
+)
 ```
-
-8 and 10 are immune
 
 ```{r}
 table(dpa22$seurat_clusters, dpa22$soup_status)
@@ -143,23 +144,12 @@ table(
 )
 ```
 
-so singlets from the immune population are here, so in affect there are 3 biological replicates in the immune cells for this time point
-
-```         
-      0   1   2   3   4
-  0  254 518 104  71 106
-  6  110 189 105  25  57
-  7  141 191  37  47  38
-  16  10  39  12   4   9
-```
-
-just confirm this is the only immune population
-
 ```{r}
 VlnPlot(dpa22, 'PTPRC')
 ```
 
 ```{r}
+Idents(dpa22) <- "seurat_clusters"
 immune <- subset(dpa22, idents = c('8', '10'))
 dim(immune)
 ```
@@ -200,6 +190,10 @@ DimPlot(immune, reduction = 'umap', group.by = 'soup_status')
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
+write_tsv(
+  immune.markers,
+  "02_dpa22.immune.cells.markers.txt"
+)
 ```
 
 ```{r}
@@ -212,7 +206,7 @@ VlnPlot(immune, 'APOE')
 #VlnPlot(immune, 'CD79B')
 ```
 
-lets remove doublets and rerun...seems cluster 1 seems funky
+lets remove doublets and rerun.
 
 Let's try and fish out all doublets
 
@@ -339,19 +333,23 @@ VlnPlot(immune_singlets, 'ZAP70')
 VlnPlot(immune_singlets, 'STAT4')
 VlnPlot(immune_singlets, 'STAT3')
 VlnPlot(immune_singlets, 'IFNGR1')
+write_tsv(
+  singlets.immune.markers,
+  "03_dpa22.singlets.immune.markers.txt"
+)
 ```
 
 ```{r}
-Idents(immune) <- "seurat_clusters"
-
-celltype_labels <- c(
-  "0" = "Macrophages",
-  "1" = "Neutrophils"
-)
-
-# rename identities and save annotations in metadata
-immune <- RenameIdents(immune, celltype_labels)
-immune$predicted_celltype <- Idents(immune)
+#Idents(immune) <- "seurat_clusters"
+#
+#celltype_labels <- c(
+#  "0" = "Macrophages",
+#  "1" = "Neutrophils"
+#)
+#
+## rename identities and save annotations in metadata
+#immune <- RenameIdents(immune, celltype_labels)
+#immune$predicted_celltype <- Idents(immune)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
@@ -514,6 +512,10 @@ ggplot2::ggplot(df, ggplot2::aes(Donor, Cluster, fill = Freq)) +
 
 ```{r}
 all.singlets.markers <- FindAllMarkers(all_singlets)
+write_tsv(
+  all.singlets.markers,
+  "04_dpa22_all.singlets.markers.txt"
+)
 ```
 
 ```{r}
