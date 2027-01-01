@@ -354,29 +354,31 @@ write_tsv(
 ```
 
 ```{r}
-#Idents(immune_singlets) <- "seurat_clusters"
-#
-#celltype_labels <- c(
-#  "0"  = "Macrophages - HMOX1/GPNMB+",
-#  "1"  = "Inflammatory neutrophils",
-#  "2"  = "Monocytes/macrophages - INHBA+",
-#  "3"  = "Macrophages - SIGLEC1/IL18BP+",
-#  "4"  = "Neutrophil-like - IL1R2+",
-#  "5"  = "Osteoclasts - CA7+",
-#  "6"  = "Macrophages - MERTK+",
-#  "7"  = "Cycling macrophages",
-#  "8"  = "Thrombocytes",
-#  "9"  = "Osteoclasts - C9",
-#  "10" = "Epithelial-like - provisional"
-#)
-#
-## rename identities and save annotations in metadata
-#immune_singlets <- RenameIdents(
-#  immune_singlets,
-#  celltype_labels
-#)
-#
-#immune_singlets$predicted_celltype <- Idents(immune_singlets)
+
+Idents(immune_singlets) <- "seurat_clusters"
+
+celltype_labels <- c(
+  "0" = "Macrophages - SELENOP/APOE+",
+  "1" = "Neutrophils - ARG1/MMP25+",
+  "2" = "Monocytes/macrophages - PLBD1+",
+  "3" = "Macrophages - SIGLEC1/IL18BP+",
+  "4" = "Neutrophil-like - provisional",
+  "5" = "Osteoclasts - CA7/DCSTAMP+",
+  "6" = "Cycling myeloid-like",
+  "7" = "Macrophages - MERTK/MITF+",
+  "8" = "Connective tissue-like",
+  "9" = "Thrombocytes",
+  "10" = "T-cell/epithelial mixed - provisional",
+  "11" = "Osteoclast-like - provisional"
+)
+
+
+immune_singlets <- RenameIdents(
+  immune_singlets,
+  celltype_labels
+)
+
+immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
