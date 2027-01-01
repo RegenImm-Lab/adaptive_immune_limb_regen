@@ -125,7 +125,7 @@ DimPlot(wound_healing, reduction = "umap", label = T)
 
 ```{r}
 wound_healing.markers <- FindAllMarkers(wound_healing)
-write.table('01_wound.healing.all.cells.markers.txt')
+write.table(wound_healing.markers, '01_wound.healing.all.cells.markers.txt')
 ```
 
 ```{r}
@@ -206,7 +206,7 @@ table(immune$seurat_clusters, immune$soup_status)
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
-write.table('02_wound.healing.immune.markers.txt')
+write.table(immune.markers, '02_wound.healing.immune.markers.txt')
 ```
 
 ```{r}
