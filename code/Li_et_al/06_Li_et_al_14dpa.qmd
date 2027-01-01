@@ -146,17 +146,7 @@ table(
 )
 ```
 
-so singlets from the immune population are here, so in affect there are 3 biological replicates in the immune cells for this time point
-
-```         
-      0   1   2   3   4
-  0  254 518 104  71 106
-  6  110 189 105  25  57
-  7  141 191  37  47  38
-  16  10  39  12   4   9
-```
-
-just confirm this is the only immune population
+just confirm this is the only immune populations
 
 ```{r}
 VlnPlot(dpa14, 'PTPRC')
@@ -167,8 +157,9 @@ Idents(dpa14) <- "seurat_clusters"
 
 immune <- subset(
   dpa14,
-  idents = c("1", "3", "11", "13", "16", "18")
+  idents = c("1", "3", "11", "13", "15", "16", "18")
 )
+
 dim(immune)
 ```
 
@@ -363,29 +354,29 @@ write_tsv(
 ```
 
 ```{r}
-Idents(immune_singlets) <- "seurat_clusters"
-
-celltype_labels <- c(
-  "0"  = "Macrophages - HMOX1/GPNMB+",
-  "1"  = "Inflammatory neutrophils",
-  "2"  = "Monocytes/macrophages - INHBA+",
-  "3"  = "Macrophages - SIGLEC1/IL18BP+",
-  "4"  = "Neutrophil-like - IL1R2+",
-  "5"  = "Osteoclasts - CA7+",
-  "6"  = "Macrophages - MERTK+",
-  "7"  = "Cycling macrophages",
-  "8"  = "Thrombocytes",
-  "9"  = "Osteoclasts - C9",
-  "10" = "Epithelial-like - provisional"
-)
-
-# rename identities and save annotations in metadata
-immune_singlets <- RenameIdents(
-  immune_singlets,
-  celltype_labels
-)
-
-immune_singlets$predicted_celltype <- Idents(immune_singlets)
+#Idents(immune_singlets) <- "seurat_clusters"
+#
+#celltype_labels <- c(
+#  "0"  = "Macrophages - HMOX1/GPNMB+",
+#  "1"  = "Inflammatory neutrophils",
+#  "2"  = "Monocytes/macrophages - INHBA+",
+#  "3"  = "Macrophages - SIGLEC1/IL18BP+",
+#  "4"  = "Neutrophil-like - IL1R2+",
+#  "5"  = "Osteoclasts - CA7+",
+#  "6"  = "Macrophages - MERTK+",
+#  "7"  = "Cycling macrophages",
+#  "8"  = "Thrombocytes",
+#  "9"  = "Osteoclasts - C9",
+#  "10" = "Epithelial-like - provisional"
+#)
+#
+## rename identities and save annotations in metadata
+#immune_singlets <- RenameIdents(
+#  immune_singlets,
+#  celltype_labels
+#)
+#
+#immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
@@ -576,7 +567,7 @@ celltype_labels <- c(
   "12" = "Connective tissue - GLIS3+",
   "13" = "Osteoclasts",
   "14" = "Myogenic progenitor-like",
-  "15" = "Unresolved - C15",
+  "15" = "T cells - LCK/THEMIS+",
   "16" = "Chondrocytes",
   "17" = "Thrombocytes",
   "18" = "Mural cells",
