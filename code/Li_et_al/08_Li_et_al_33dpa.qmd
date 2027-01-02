@@ -124,7 +124,10 @@ DimPlot(dpa33, reduction = "umap", label = T)
 
 ```{r}
 dpa33.markers <- FindAllMarkers(dpa33)
-
+write_tsv(
+  dpa33.markers,
+  "01_dpa33.all.cells.markers.txt"
+)
 ```
 
 ```{r}
@@ -141,24 +144,14 @@ table(
 )
 ```
 
-so singlets from the immune population are here, so in affect there are 3 biological replicates in the immune cells for this time point
-
-```         
-      0   1   2   3   4
-9    1  24   2  12  26
-  10   0  39   0  23   3
-  11   0  26   0  15   3
-```
-
 just confirm this is the only immune population
 
 ```{r}
 VlnPlot(dpa33, 'PTPRC')
 ```
 
-Yes, clusters '9', '10', '11' obviously immune cells and rest are negative. We can pull those out and subcluster to see if there are any obvious subsets.
-
 ```{r}
+Idents(dpa33) <- "seurat_clusters"
 immune <- subset(dpa33, idents = c('9', '10', '11'))
 dim(immune)
 ```
@@ -199,6 +192,10 @@ DimPlot(immune, reduction = 'umap', group.by = 'soup_status')
 
 ```{r}
 immune.markers <- FindAllMarkers(immune)
+write_tsv(
+  immune.markers,
+  "02_dpa33.immune.cells.markers.txt"
+)
 ```
 
 ```{r}
@@ -338,20 +335,25 @@ VlnPlot(immune_singlets, 'ZAP70')
 VlnPlot(immune_singlets, 'STAT4')
 VlnPlot(immune_singlets, 'STAT3')
 VlnPlot(immune_singlets, 'IFNGR1')
+write_tsv(
+  singlets.immune.markers,
+  "03_dpa33.singlets.immune.markers.txt"
+)
+
 ```
 
 ```{r}
-Idents(immune) <- "seurat_clusters"
-
-celltype_labels <- c(
-  "0" = "Fibroblast-like / mixed",
-  "1" = "Macrophages",
-  "2" = "Neutrophils"
-)
-
-# rename identities and save annotations in metadata
-immune <- RenameIdents(immune, celltype_labels)
-immune$predicted_celltype <- Idents(immune)
+#Idents(immune_singlets) <- "seurat_clusters"
+#
+#celltype_labels <- c(
+#  "0" = "Fibroblast-like / mixed",
+#  "1" = "Macrophages",
+#  "2" = "Neutrophils"
+#)
+#
+## rename identities and save annotations in metadata
+#immune_singlets <- RenameIdents(immune_singlets, celltype_labels)
+#immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
@@ -514,34 +516,38 @@ ggplot2::ggplot(df, ggplot2::aes(Donor, Cluster, fill = Freq)) +
 
 ```{r}
 all.singlets.markers <- FindAllMarkers(all_singlets)
+write_tsv(
+  all.singlets.markers,
+  "04_dpa33_all.singlets.markers.txt"
+)
 ```
 
 ```{r}
 
-celltype_labels <- c(
-  "0"  = "Epidermis - CLDN3/HAS1+",
-  "1"  = "Epidermis - CA5A/MGST2+",
-  "2"  = "Cycling epidermis - TK1+",
-  "3"  = "Basal epidermis - WNT6+",
-  "4"  = "Chondrocytes",
-  "5"  = "Basal wound epidermis - IGFBP2+",
-  "6"  = "Fibroblasts - DPT/LUM+",
-  "7"  = "Differentiated epidermis - TGM1/CDSN+",
-  "8"  = "Cycling epidermis - G2/M",
-  "9"  = "Epidermis - TP63+",
-  "10" = "Differentiated epidermis - UPK/CAPN9+",
-  "11" = "Macrophages",
-  "12" = "Differentiated epidermis - UPK/MAL+",
-  "13" = "Neutrophils"
-)
-
-
-# Reset to numeric clusters and apply the corrected mapping
-Idents(all_singlets) <- "seurat_clusters"
-all_singlets <- RenameIdents(all_singlets, celltype_labels)
-
 # Save annotations in metadata
-all_singlets$predicted_celltype <- Idents(all_singlets)
+#all_singlets$predicted_celltype <- Idents(all_singlets)
+#celltype_labels <- c(
+#  "0"  = "Epidermis - CLDN3/HAS1+",
+#  "1"  = "Epidermis - CA5A/MGST2+",
+#  "2"  = "Cycling epidermis - TK1+",
+#  "3"  = "Basal epidermis - WNT6+",
+#  "4"  = "Chondrocytes",
+#  "5"  = "Basal wound epidermis - IGFBP2+",
+#  "6"  = "Fibroblasts - DPT/LUM+",
+#  "7"  = "Differentiated epidermis - TGM1/CDSN+",
+#  "8"  = "Cycling epidermis - G2/M",
+#  "9"  = "Epidermis - TP63+",
+#  "10" = "Differentiated epidermis - UPK/CAPN9+",
+#  "11" = "Macrophages",
+#  "12" = "Differentiated epidermis - UPK/MAL+",
+#  "13" = "Neutrophils"
+#)
+#
+#
+## Reset to numeric clusters and apply the corrected mapping
+#Idents(all_singlets) <- "seurat_clusters"
+#all_singlets <- RenameIdents(all_singlets, celltype_labels)
+#
 ```
 
 ```{r}
