@@ -205,7 +205,7 @@ VlnPlot(immune, 'MARCO')
 VlnPlot(immune, 'CD3E')
 VlnPlot(immune, 'LCK')
 VlnPlot(immune, 'APOE')
-VlnPlot(immune, 'CD79B')
+#VlnPlot(immune, 'CD79B') no expression of this so comment out
 ```
 
 lets remove doublets and rerun.
