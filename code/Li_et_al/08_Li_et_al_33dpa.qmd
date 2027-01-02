@@ -205,10 +205,10 @@ VlnPlot(immune, 'MARCO')
 VlnPlot(immune, 'CD3E')
 VlnPlot(immune, 'LCK')
 VlnPlot(immune, 'APOE')
-#VlnPlot(immune, 'CD79B')
+VlnPlot(immune, 'CD79B')
 ```
 
-lets remove doublets and rerun...seems cluster 1 seems funky
+lets remove doublets and rerun.
 
 Let's try and fish out all doublets
 
@@ -343,17 +343,17 @@ write_tsv(
 ```
 
 ```{r}
-#Idents(immune_singlets) <- "seurat_clusters"
-#
-#celltype_labels <- c(
-#  "0" = "Fibroblast-like / mixed",
-#  "1" = "Macrophages",
-#  "2" = "Neutrophils"
-#)
-#
-## rename identities and save annotations in metadata
-#immune_singlets <- RenameIdents(immune_singlets, celltype_labels)
-#immune_singlets$predicted_celltype <- Idents(immune_singlets)
+Idents(immune_singlets) <- "seurat_clusters"
+
+celltype_labels <- c(
+  "0" = "Fibroblast-like / mixed",
+  "1" = "Macrophages",
+  "2" = "Neutrophils"
+)
+
+# rename identities and save annotations in metadata
+immune_singlets <- RenameIdents(immune_singlets, celltype_labels)
+immune_singlets$predicted_celltype <- Idents(immune_singlets)
 ```
 
 Lets make a singlets RDS file by 1) calling predicted doublets using the same guilt by association strategy and then 2) removing all predicted and confirmed doublets
@@ -525,29 +525,31 @@ write_tsv(
 ```{r}
 
 # Save annotations in metadata
-#all_singlets$predicted_celltype <- Idents(all_singlets)
-#celltype_labels <- c(
-#  "0"  = "Epidermis - CLDN3/HAS1+",
-#  "1"  = "Epidermis - CA5A/MGST2+",
-#  "2"  = "Cycling epidermis - TK1+",
-#  "3"  = "Basal epidermis - WNT6+",
-#  "4"  = "Chondrocytes",
-#  "5"  = "Basal wound epidermis - IGFBP2+",
-#  "6"  = "Fibroblasts - DPT/LUM+",
-#  "7"  = "Differentiated epidermis - TGM1/CDSN+",
-#  "8"  = "Cycling epidermis - G2/M",
-#  "9"  = "Epidermis - TP63+",
-#  "10" = "Differentiated epidermis - UPK/CAPN9+",
-#  "11" = "Macrophages",
-#  "12" = "Differentiated epidermis - UPK/MAL+",
-#  "13" = "Neutrophils"
-#)
-#
-#
-## Reset to numeric clusters and apply the corrected mapping
-#Idents(all_singlets) <- "seurat_clusters"
-#all_singlets <- RenameIdents(all_singlets, celltype_labels)
-#
+Idents(all_singlets) <- "seurat_clusters"
+
+celltype_labels <- c(
+  "0" = "Epidermis - CLDN3/HAS1+",
+  "1" = "Epidermis - CA5A/MGST2+",
+  "2" = "Cycling epidermis - TK1+",
+  "3" = "Basal wound epidermis - WNT6+ (provisional)",
+  "4" = "Chondrocytes",
+  "5" = "Basal wound epidermis - IGFBP2+",
+  "6" = "Fibroblasts - DPT/LUM+",
+  "7" = "Differentiated epidermis - TGM1/CDSN+",
+  "8" = "Cycling epidermis - G2/M",
+  "9" = "Epidermis - TP63+",
+  "10" = "Differentiated epidermis - UPK/CAPN9+",
+  "11" = "Macrophages / mixed immune",
+  "12" = "Differentiated epidermis - UPK/MAL+",
+  "13" = "Neutrophils"
+)
+
+all_singlets <- RenameIdents(
+  all_singlets,
+  celltype_labels
+)
+
+all_singlets$predicted_celltype <- Idents(all_singlets)
 ```
 
 ```{r}
